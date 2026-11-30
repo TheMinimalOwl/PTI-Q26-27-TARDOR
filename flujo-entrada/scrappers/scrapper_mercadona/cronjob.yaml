@@ -13,7 +13,15 @@ spec:
 
   schedule: "0 2 * * *"
 
+  timeZone: "Europe/Madrid"
+
   concurrencyPolicy: Forbid
+
+  # Si a las 02:00 el cluster estaba parado (VM reiniciada), la pasada se lanza al volver,
+
+  # siempre que sea en las 6 h siguientes.
+
+  startingDeadlineSeconds: 21600
 
   successfulJobsHistoryLimit: 2
 
@@ -29,7 +37,18 @@ spec:
 
         spec:
 
-          restartPolicy: OnFailure
+          # Never (no OnFailure): cada intento es un pod nuevo y los fallidos se quedan
+          # (failedJobsHistoryLimit), con sus logs. Con OnFailure el Job borraba el pod al
+          # agotar backoffLimit y no habia forma de saber por que habia fallado.
+          restartPolicy: Never
+
+          volumes:
+
+            - name: out
+
+              persistentVolumeClaim:
+
+                claimName: scraper-out
 
           containers:
 
@@ -51,9 +70,17 @@ spec:
 
                   value: "nats://nats.messaging.svc.cluster.local:4222"
 
-                - name: SCRAPER_WH
+                # Codigos postales (separados por comas). Los dara la API; de momento uno de ejemplo.
+                # Con Terraform se sobrescribe con la variable `postal_codes`.
+                - name: SCRAPER_POSTAL_CODES
 
-                  value: "default"
+                  value: "08016"
+
+              volumeMounts:
+
+                - name: out
+
+                  mountPath: /app/out
 
               resources:
 

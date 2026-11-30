@@ -12,12 +12,20 @@ spec:
     metadata:
       labels:
         app: normalizer-consumer
+      # Prometheus lo descubre por estas anotaciones (job kubernetes-pods): consumer.py sirve
+      # las metricas en :8000/metrics.
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
     spec:
       restartPolicy: Always
       containers:
         - name: consumer
           image: normalizer-consumer:v2
           imagePullPolicy: IfNotPresent
+          ports:
+            - name: metrics
+              containerPort: 8000
           env:
             - name: NATS_URL
               value: "nats://nats.messaging.svc.cluster.local:4222"
@@ -25,6 +33,14 @@ spec:
               value: "http://router.fission/normalize"
             - name: CONSUMER_BATCH
               value: "50"
+          # Vivo = ha tocado /tmp/healthy en los ultimos 120 s, cosa que solo hace mientras
+          # esta conectado a NATS (ver consumer.py). Si NATS no vuelve, Kubernetes lo reinicia.
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/healthy') > 120)"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 2
           resources:
             requests: { cpu: "100m", memory: "128Mi" }
             limits: { cpu: "500m", memory: "512Mi" }
