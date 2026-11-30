@@ -67,8 +67,14 @@ k -n web rollout status deploy/web --timeout=180s
 
 say "comprobaciones"
 # Desde dentro del cluster, como lo ve cloudflared.
-code="$(k -n api run web-check --rm -i --restart=Never --quiet --image=curlimages/curl:8.11.1 -- \
-  curl -s -o /dev/null -w '%{http_code}' http://web.web.svc.cluster.local/ 2>/dev/null || echo 000)"
+# `kubectl run -i` a veces repite la salida ("200200"): se miran solo los 3 primeros caracteres.
+code=000
+for i in 1 2 3; do
+  code="$(k -n api run "web-check-$i" --rm -i --restart=Never --quiet --image=curlimages/curl:8.11.1 -- \
+    curl -s -o /dev/null -w '%{http_code}' http://web.web.svc.cluster.local/ 2>/dev/null || true)"
+  code="${code:0:3}"; code="${code:-000}"
+  [ "$code" = 200 ] && break; sleep 3
+done
 echo "   http://web.web.svc.cluster.local/ -> $code"
 [ "$code" = 200 ] || die "el Service web no responde 200"
 
