@@ -2,7 +2,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Integer, Numeric, Select, and_, case, cast, func, literal, select
+from sqlalchemy import Integer, Numeric, and_, case, cast, func, literal, select, true
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from .models import Chain, Price, Product, Store
@@ -29,13 +29,25 @@ SIZE_FORMATS = {
 }
 
 
-def _latest_prices() -> Select:
-    """Preu més recent de cada producte (DISTINCT ON de PostgreSQL)."""
-    return (
+def _latest_price():
+    """Preu més recent del producte de la fila (JOIN LATERAL ... LIMIT 1).
+
+    Es busca producte a producte amb l'índex ix_prices_product_date, així que el cost depèn
+    dels productes trobats, no de quants preus hi ha a la taula. Abans era un DISTINCT ON
+    sobre tots els preus: PostgreSQL estima malament quants productes passen el filtre per
+    nom (unaccent ILIKE), triava un nested loop i el repetia per cada producte (35 s per a
+    «aceite oliva» amb 786.000 preus). Es fa servir amb `.join(latest, true())` (o
+    `.outerjoin` per mantenir els productes sense preu). A igualtat de dia, el de més id."""
+    latest = (
         select(Price)
-        .distinct(Price.product_id)
-        .order_by(Price.product_id, Price.observed_on.desc())
+        .where(Price.product_id == Product.id)
+        .order_by(Price.observed_on.desc(), Price.id.desc())
+        .limit(1)
+        .correlate(Product)
+        .subquery()
+        .lateral()
     )
+    return aliased(Price, latest)
 
 
 def _escape_like(text: str) -> str:
@@ -114,7 +126,7 @@ def search_products(
     a 0,52 €/ud no és més barata que un oli a 3,45 €/l). Per això primer van els
     productes de la unitat principal (`unit` o, si no se'n demana cap, la més
     freqüent entre els resultats) i després la resta. Retorna també aquesta unitat."""
-    latest = aliased(Price, _latest_prices().subquery())
+    latest = _latest_price()
 
     conditions = _name_conditions(q)
     if chain:
@@ -126,13 +138,14 @@ def search_products(
     total = session.scalar(select(func.count()).select_from(base.subquery()))
 
     main_unit = unit or _main_unit(session, conditions)
-    order = [latest.unit_price.asc().nulls_last(), Product.name]
+    # Product.id al final: amb el mateix preu i nom (p. ej. dues cadenes) l'ordre era a l'atzar.
+    order = [latest.unit_price.asc().nulls_last(), Product.name, Product.id]
     if main_unit:
         order.insert(0, case((Product.unit == main_unit, 0), else_=1))
 
     rows = session.execute(
         base.add_columns(latest, Store.code)
-        .outerjoin(latest, latest.product_id == Product.id)
+        .outerjoin(latest, true())
         .outerjoin(Store, Store.id == latest.store_id)
         .options(joinedload(Product.chain))
         .order_by(*order)
@@ -158,7 +171,7 @@ def search_by_vector(
 
     Sense índex vectorial a propòsit: amb desenes de milers de productes la cerca exacta
     triga mil·lisegons, i un índex HNSW amb filtres de preu pot tornar menys de `top_k`."""
-    latest = aliased(Price, _latest_prices().subquery())
+    latest = _latest_price()
     distance = Product.embedding.cosine_distance(embedding).label("distance")
 
     conditions = [Product.embedding.is_not(None)]
@@ -174,7 +187,7 @@ def search_by_vector(
     rows = session.execute(
         select(Product, latest, Store.code, distance)
         .join(Product.chain)
-        .outerjoin(latest, latest.product_id == Product.id)
+        .outerjoin(latest, true())
         .outerjoin(Store, Store.id == latest.store_id)
         .where(and_(*conditions))
         .options(joinedload(Product.chain))
@@ -245,7 +258,7 @@ def cheapest_per_chain(
     - Sense `amount`: paquets = `quantity` i es tria el paquet més barat.
     A igualtat de cost, el de menor preu unitari. Els productes sense preu no compten.
     Retorna la unitat i, per cadena, (producte, paquets, cost)."""
-    latest = aliased(Price, _latest_prices().subquery())
+    latest = _latest_price()
 
     conditions = _name_conditions(q)
     if chains:
@@ -270,7 +283,7 @@ def cheapest_per_chain(
     rows = session.execute(
         select(Product, latest, Store.code, packs, cost)
         .join(Product.chain)
-        .join(latest, latest.product_id == Product.id)
+        .join(latest, true())
         .join(Store, Store.id == latest.store_id)
         .where(and_(*conditions))
         .options(joinedload(Product.chain))
