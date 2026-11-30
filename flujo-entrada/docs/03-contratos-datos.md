@@ -420,19 +420,19 @@ SA CANOVA 0 KG").
 
 ## Mapeo de campos de bonÀrea
 
-El catálogo sale del JSON interno de la tienda online (`POST /ca/shop/ShoppingBody`, ver
+El catálogo sale del JSON interno de la tienda online (`POST /es/shop/ShoppingBody`, en castellano; ver
 `scrappers/scrapper_bonarea/README.md`) y `from_bonarea()` lo traduce a la forma común. Se
 detecta por `identifier` + `priceToPay`.
 
 | Forma común | bonÀrea | Ejemplo |
 |---|---|---|
 | `id` | `identifier` | `"13*5179"` |
-| `display_name` | `description` | `Pit filetejat de gall dindi 5 u.` |
+| `display_name` | `description` | `Pechuga fileteada de pavo 5 und.` |
 | `price_instructions.unit_price` | `priceToPay` | `3.8` |
 | `price_instructions.reference_price` / `reference_format` | De `unitPrice`, con la etiqueta corregida a la unidad base | `10,15 €/kg` → `10.15` / `kg` |
 | `price_instructions.unit_size` / `size_format` | De `measurementUnit`; si no, del nombre | `aprox. 374 g` → `374` / `g` |
 | `share_url` | `urlFriendly` | `https://www.bonarea-online.com/online/producte/.../13_5179` |
-| `categories[0].name` | Última categoría de `category_path` (la añade el scraper) | `Gall dindi` |
+| `categories[0].name` | Última categoría de `category_path` (la añade el scraper) | `Pavo` |
 
 **Etiquetas mal puestas:** `unitPrice` a veces dice `€/ml.`, `€/cl.`, `€/g.` o `€/k.`, pero
 el valor es por litro o por kilo (`300,00 €/ml.` de un ambientador de 7 ml a 2,10 €). El
