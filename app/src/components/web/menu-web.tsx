@@ -2,7 +2,7 @@ import { router, usePathname, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CampoBusqueda } from '@/components/campo-busqueda';
+import { abrirBuscar, CampoIrABuscar } from '@/components/campo-busqueda';
 import { Icono, type NombreIcono } from '@/components/icono';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Spacing, Web } from '@/constants/theme';
@@ -13,8 +13,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { useEscritorio } from '@/hooks/use-web';
 
 type Seccion = { etiqueta: string; href: Href; ruta: string };
-
-const abrirBuscar = () => router.push('/screens/buscar');
 
 /** Navegación web (Figma «Navegación web»): la sección activa en peso medio y color principal. */
 export function MenuWeb() {
@@ -84,9 +82,10 @@ export function MenuWeb() {
               ))}
             </View>
             <View style={styles.espacio} />
-            {pathname !== '/screens/inicio' && (
+            {/* En inicio y en Buscar ya hay un campo grande en la página. */}
+            {pathname !== '/screens/inicio' && pathname !== '/screens/buscar' && (
               <View style={styles.buscador}>
-                <CampoBusqueda onPress={abrirBuscar} />
+                <CampoIrABuscar />
               </View>
             )}
             {tema}
@@ -95,7 +94,7 @@ export function MenuWeb() {
         ) : (
           <>
             <View style={styles.espacio} />
-            <BotonIcono icono="buscar" etiqueta="Buscar" onPress={abrirBuscar} />
+            <BotonIcono icono="buscar" etiqueta="Buscar" onPress={() => abrirBuscar()} />
             <BotonIcono
               icono="lista"
               etiqueta="Mi lista"

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { pistaError } from '@/api/http';
+import { BotonCargarMas } from '@/components/boton-cargar-mas';
 import { Cadena } from '@/components/cadena';
 import { CampoBusqueda } from '@/components/campo-busqueda';
 import { Chip } from '@/components/chip';
@@ -139,6 +140,7 @@ function Tabla({
       {resultado.estado === 'cargando'
         ? [0, 1, 2, 3].map((i) => <FilaCargando key={i} />)
         : resultado.datos.productos.map((p) => <FilaResultado key={p.id} producto={p} />)}
+      <BotonCargarMas mas={resultado.mas} />
     </View>
   );
 }

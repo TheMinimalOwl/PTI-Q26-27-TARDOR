@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,13 +12,15 @@ type Props = {
   onPress?: () => void;
   valor?: string;
   onChangeText?: (texto: string) => void;
+  /** Intro (o «buscar» en el teclado del móvil). */
+  onSubmit?: (texto: string) => void;
   autoFocus?: boolean;
 };
 
 const placeholder = 'Producto, marca o código';
 
 /** Vacío ofrece escanear; escrito ofrece borrar. En Android, píldora de M3; en web, anillo de foco. */
-export function CampoBusqueda({ onPress, valor, onChangeText, autoFocus }: Props) {
+export function CampoBusqueda({ onPress, valor, onChangeText, onSubmit, autoFocus }: Props) {
   const theme = useTheme();
   const [foco, setFoco] = useState(false);
   const estilo = [
@@ -49,6 +52,7 @@ export function CampoBusqueda({ onPress, valor, onChangeText, autoFocus }: Props
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
         returnKeyType="search"
+        onSubmitEditing={onSubmit && (() => onSubmit(valor ?? ''))}
         accessibilityLabel="Buscar producto"
         onFocus={() => setFoco(true)}
         onBlur={() => setFoco(false)}
@@ -63,6 +67,22 @@ export function CampoBusqueda({ onPress, valor, onChangeText, autoFocus }: Props
       )}
     </View>
   );
+}
+
+/** Abre Buscar con lo escrito (o vacío, para escribir allí). */
+export function abrirBuscar(texto = '') {
+  const q = texto.trim();
+  router.push(q ? { pathname: '/screens/buscar', params: { q } } : '/screens/buscar');
+}
+
+/**
+ * Campo de verdad fuera de Buscar (inicio y menú de la web): se escribe aquí y con Intro abre
+ * Buscar con ese texto. Antes era un botón que abría Buscar con una consulta de ejemplo, y lo
+ * que se tecleaba en inicio se perdía.
+ */
+export function CampoIrABuscar() {
+  const [texto, setTexto] = useState('');
+  return <CampoBusqueda valor={texto} onChangeText={setTexto} onSubmit={abrirBuscar} />;
 }
 
 const styles = StyleSheet.create({

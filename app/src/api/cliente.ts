@@ -81,8 +81,8 @@ const pedir = <T>(ruta: string, signal?: AbortSignal, cuerpo?: unknown) =>
 
 export const api = {
   cadenas: (signal?: AbortSignal) => pedir<ApiCadena[]>('/chains', signal),
-  buscar: (q: string, signal?: AbortSignal, limit = 50) =>
-    pedir<ApiPaginaBusqueda>(`/products/search${consulta({ q, limit })}`, signal),
+  buscar: (q: string, signal?: AbortSignal, limit = 50, offset = 0) =>
+    pedir<ApiPaginaBusqueda>(`/products/search${consulta({ q, limit, offset: offset || undefined })}`, signal),
   /** Productos parecidos aunque no compartan palabras (embeddings de la IA). */
   buscarParecidos: (q: string, signal?: AbortSignal, top_k = 10) =>
     pedir<ApiResultadoSemantico>(`/products/semantic-search${consulta({ q, top_k })}`, signal),

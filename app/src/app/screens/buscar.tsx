@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pistaError } from '@/api/http';
+import { BotonCargarMas } from '@/components/boton-cargar-mas';
 import { CampoBusqueda } from '@/components/campo-busqueda';
 import { Chip } from '@/components/chip';
 import { ControlSegmentado } from '@/components/control-segmentado';
@@ -29,12 +30,18 @@ const abrirFiltros = () => router.push('/filtros');
 
 /** B2 · Resultados de búsqueda, con B4 (sin resultados) y B5 (cargando). W2 en la web ancha. */
 export default function Buscar() {
+  // Sin `q` empieza vacía (antes salía la consulta de ejemplo «aceite de oliva»). Lo escrito
+  // se guarda en la dirección (?q=) para que recargar o volver atrás no lo pierda.
   const { q } = useLocalSearchParams<{ q?: string }>();
-  const [consulta, setConsulta] = useState(q ?? busqueda.consulta);
+  const [consulta, setConsulta] = useState(q ?? '');
+  const cambiar = (texto: string) => {
+    setConsulta(texto);
+    router.setParams({ q: texto });
+  };
   return useEscritorio() ? (
-    <BuscarWeb consulta={consulta} onCambiar={setConsulta} />
+    <BuscarWeb consulta={consulta} onCambiar={cambiar} />
   ) : (
-    <BuscarMovil consulta={consulta} onCambiar={setConsulta} />
+    <BuscarMovil consulta={consulta} onCambiar={cambiar} />
   );
 }
 
@@ -56,7 +63,7 @@ function BuscarMovil({ consulta, onCambiar }: Props) {
           <ControlSegmentado opciones={vistas} seleccionada={vista} onCambiar={setVista} />
           {vista === 'Buscar' && (
             <>
-              <CampoBusqueda valor={consulta} onChangeText={onCambiar} />
+              <CampoBusqueda valor={consulta} onChangeText={onCambiar} autoFocus={!consulta} />
               <View style={styles.filtros}>
                 <Pressable
                   accessibilityRole="button"
@@ -165,6 +172,7 @@ function Resultados({ consulta }: { consulta: string }) {
       {productos.map((p) => (
         <FilaCatalogo key={p.id} producto={p} />
       ))}
+      <BotonCargarMas mas={resultado.mas} />
     </>
   );
 }

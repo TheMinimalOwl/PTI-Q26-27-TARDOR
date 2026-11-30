@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Cadena } from '@/components/cadena';
-import { CampoBusqueda } from '@/components/campo-busqueda';
+import { abrirBuscar, CampoIrABuscar } from '@/components/campo-busqueda';
 import { FotoProducto } from '@/components/foto-producto';
 import { Icono } from '@/components/icono';
 import { ResumenLista } from '@/components/resumen-lista';
@@ -12,8 +12,6 @@ import { Celda, FilaTabla, TituloColumna } from '@/components/web/tabla';
 import { Cadenas, Spacing } from '@/constants/theme';
 import { bajadasSemana, inicio } from '@/data/datos-ejemplo';
 import { enumerar, formatoPrecio } from '@/utils/formato';
-
-const abrirBusqueda = () => router.push('/screens/buscar');
 
 /** W1 · Inicio a 1440: buscador grande, resumen de la lista y tabla de bajadas. */
 export function InicioWeb() {
@@ -26,7 +24,7 @@ export function InicioWeb() {
             {`Leídos a las ${inicio.hora} en ${Cadenas.length} cadenas: ${enumerar(Cadenas.map((c) => c.nombre))}.`}
           </ThemedText>
           <View style={styles.aire} />
-          <CampoBusqueda onPress={abrirBusqueda} />
+          <CampoIrABuscar />
           <View style={styles.preguntar}>
             <Icono nombre="preguntar" size={20} themeColor="textSecondary" />
             <ThemedText type="cuerpo15" themeColor="textSecondary">
@@ -47,7 +45,7 @@ export function InicioWeb() {
       <View>
         <View style={styles.seccion}>
           <ThemedText type="titulo">Han bajado esta semana</ThemedText>
-          <Pressable accessibilityRole="link" onPress={abrirBusqueda}>
+          <Pressable accessibilityRole="link" onPress={() => abrirBuscar()}>
             <ThemedText type="cuerpo15" themeColor="link" style={styles.subrayado}>
               Ver todas las bajadas
             </ThemedText>

@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 import { aProductoCatalogo } from '@/api/adaptadores';
 import { api, type ApiProductoResumen } from '@/api/cliente';
 import { usePeticion, type EstadoPeticion } from '@/api/use-peticion';
@@ -7,6 +9,8 @@ import { useModoApi } from '@/data/fuente-datos';
 import { esCadenaConocida, plural } from '@/utils/formato';
 
 export const MINIMO_LETRAS = 2;
+/** Productos por página de la API («Cargar más» pide los siguientes). */
+const POR_PAGINA = 50;
 /** Espera tras la última tecla antes de preguntar a la API. */
 const ESPERA_API_MS = 350;
 /** En modo prueba se simula la consulta para ver el estado de carga (B5). */
@@ -18,6 +22,27 @@ export type ResultadoBusqueda = {
   total: number;
   /** Sin coincidencias por nombre: son productos parecidos de la búsqueda semántica. */
   parecidos: boolean;
+  /** Filas que ha devuelto la API (antes de filtrar): el `offset` de la página siguiente. */
+  recibidos: number;
+};
+
+/** «Cargar más»: hay = quedan productos en la API que aún no se han pedido. */
+export type MasResultados = {
+  hay: boolean;
+  cargando: boolean;
+  error: string | null;
+  cargar: () => void;
+};
+
+/** Páginas pedidas con «Cargar más» para la consulta `q`. */
+type Paginas = {
+  q: string;
+  productos: ProductoCatalogo[];
+  recibidos: number;
+  /** La API devolvió una página vacía: no hay más aunque `total` diga otra cosa. */
+  fin: boolean;
+  cargando: boolean;
+  error: string | null;
 };
 
 const normalizar = (texto: string) =>
@@ -37,12 +62,18 @@ const aCatalogo = (items: ApiProductoResumen[]) =>
 
 /** `/products/search`; si no hay nada, `/products/semantic-search` (embeddings de la IA). */
 async function buscarEnApi(q: string, signal: AbortSignal): Promise<ResultadoBusqueda> {
-  const pagina = await api.buscar(q, signal);
+  const pagina = await api.buscar(q, signal, POR_PAGINA);
   if (pagina.items.length > 0) {
-    return { productos: aCatalogo(pagina.items), total: pagina.total, parecidos: false };
+    return {
+      productos: aCatalogo(pagina.items),
+      total: pagina.total,
+      parecidos: false,
+      recibidos: pagina.items.length,
+    };
   }
   const parecidos = await api.buscarParecidos(q, signal).catch(() => ({ items: [] }));
-  return { productos: aCatalogo(parecidos.items), total: parecidos.items.length, parecidos: true };
+  const productos = aCatalogo(parecidos.items);
+  return { productos, total: productos.length, parecidos: true, recibidos: parecidos.items.length };
 }
 
 /** Coinciden todas las palabras escritas, sin tildes ni mayúsculas. */
@@ -52,7 +83,7 @@ async function buscarEnPrueba(q: string, signal: AbortSignal): Promise<Resultado
   const productos = busqueda.resultados.filter((p) =>
     palabras.every((w) => normalizar(p.nombre).includes(w)),
   );
-  return { productos, total: productos.length, parecidos: false };
+  return { productos, total: productos.length, parecidos: false, recibidos: productos.length };
 }
 
 /** «3,97 €/l» → 3.97 para ordenar los datos de prueba. */
@@ -71,9 +102,12 @@ function ordenar(productos: ProductoCatalogo[], orden: string, modoApi: boolean)
 
 /**
  * Búsqueda de B2/W2 con los filtros de B3 aplicados. Las cadenas que la app aún no conoce no se
- * pueden filtrar: se muestran siempre.
+ * pueden filtrar: se muestran siempre. La API devuelve 50 productos; `mas.cargar()` pide los
+ * 50 siguientes (`offset`) y los añade a la lista mientras la consulta no cambie.
  */
-export function useBusqueda(consulta: string): EstadoPeticion<ResultadoBusqueda> {
+export function useBusqueda(
+  consulta: string,
+): EstadoPeticion<ResultadoBusqueda> & { mas: MasResultados } {
   const modoApi = useModoApi();
   const { orden, cadenas } = useFiltros();
   const q = consulta.trim();
@@ -83,14 +117,58 @@ export function useBusqueda(consulta: string): EstadoPeticion<ResultadoBusqueda>
     [q, modoApi],
     { activa: q.length >= MINIMO_LETRAS, espera: modoApi ? ESPERA_API_MS : 0 },
   );
-  if (peticion.estado !== 'ok') return peticion;
 
-  const visibles = peticion.datos.productos.filter(
-    (p) => !esCadenaConocida(p.cadena) || cadenas.includes(p.cadena),
+  const [paginas, setPaginas] = useState<Paginas | null>(null);
+  const control = useRef<AbortController | null>(null);
+  // Al cambiar de consulta (o salir de la pantalla) se cancela la página que se estaba pidiendo.
+  useEffect(() => () => control.current?.abort(), [q]);
+
+  const base = peticion.estado === 'ok' ? peticion.datos : null;
+  const extra = base && paginas?.q === q ? paginas : null;
+  const recibidos = (base?.recibidos ?? 0) + (extra?.recibidos ?? 0);
+  const mas: MasResultados = {
+    hay: modoApi && !!base && !base.parecidos && !extra?.fin && recibidos < base.total,
+    cargando: extra?.cargando ?? false,
+    error: extra?.error ?? null,
+    cargar: () => {
+      if (!base || extra?.cargando) return;
+      control.current?.abort();
+      const c = new AbortController();
+      control.current = c;
+      const previas: Paginas = extra ?? {
+        q, productos: [], recibidos: 0, fin: false, cargando: false, error: null,
+      };
+      setPaginas({ ...previas, cargando: true, error: null });
+      api.buscar(q, c.signal, POR_PAGINA, recibidos).then(
+        (pagina) => {
+          if (c.signal.aborted) return;
+          setPaginas({
+            ...previas,
+            productos: [...previas.productos, ...aCatalogo(pagina.items)],
+            recibidos: previas.recibidos + pagina.items.length,
+            fin: pagina.items.length === 0,
+            cargando: false,
+          });
+        },
+        (e: Error) => {
+          if (!c.signal.aborted) setPaginas({ ...previas, cargando: false, error: e.message });
+        },
+      );
+    },
+  };
+
+  if (peticion.estado !== 'ok') return { ...peticion, mas };
+
+  // Sin repetidos: si los precios cambian entre página y página, un producto puede salir dos veces.
+  const vistos = new Set<string>();
+  const todos = [...peticion.datos.productos, ...(extra?.productos ?? [])].filter(
+    (p) => !vistos.has(p.id) && vistos.add(p.id),
   );
+  const visibles = todos.filter((p) => !esCadenaConocida(p.cadena) || cadenas.includes(p.cadena));
   return {
     ...peticion,
     datos: { ...peticion.datos, productos: ordenar(visibles, orden, modoApi) },
+    mas,
   };
 }
 
