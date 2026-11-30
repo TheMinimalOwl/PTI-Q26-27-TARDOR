@@ -28,6 +28,9 @@ Environment=RAG_OLLAMA_THINK=false
 Environment=OLLAMA_HOST=http://127.0.0.1:11434
 # Para usar Gemini en vez del LLM local:
 #   RAG_LLM=gemini  y  GEMINI_API_KEY=... (mejor en un EnvironmentFile)
+# Claves (RAG_EMBED_API_KEY para POST /embed, GEMINI_API_KEY...) en un fichero
+# aparte con permisos 600, una por linea (CLAVE=valor). El "-" lo hace opcional.
+EnvironmentFile=-%h/.config/flujo-ia.env
 ExecStart=%h/TARDOR-test/flujo-ia/.venv/bin/python -m rag.serve --host 0.0.0.0 --port 8080
 Restart=on-failure
 RestartSec=5
