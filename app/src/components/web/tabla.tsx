@@ -86,11 +86,21 @@ export function TituloColumna({ children }: { children: string }) {
 }
 
 /** Precio de una celda: «—» si no hay; sobre tinte, en color sobre-tinte. */
-export function PrecioCelda({ texto, mejor }: { texto?: string; mejor?: boolean }) {
-  return (
+/** `nota`: línea pequeña bajo el precio (p. ej. «Formato de 6 l»). */
+export function PrecioCelda({ texto, mejor, nota }: { texto?: string; mejor?: boolean; nota?: string }) {
+  const precio = (
     <ThemedText type="precio15" themeColor={mejor ? 'onTint' : texto ? 'text' : 'textSecondary'}>
       {texto ?? '—'}
     </ThemedText>
+  );
+  if (!nota) return precio;
+  return (
+    <View style={styles.conNota}>
+      {precio}
+      <ThemedText type="pie" themeColor={mejor ? 'onTint' : 'textSecondary'}>
+        {nota}
+      </ThemedText>
+    </View>
   );
 }
 
@@ -108,4 +118,5 @@ const styles = StyleSheet.create({
   derecha: { justifyContent: 'flex-end' },
   cabecera: { paddingVertical: 10 },
   estrecha: { paddingHorizontal: Spacing.two },
+  conNota: { alignItems: 'flex-end' },
 });

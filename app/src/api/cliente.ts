@@ -61,6 +61,8 @@ export type ApiLinea = {
   q: string;
   amount: number | null;
   packs: number;
+  /** Tamaño de un paquete en la unidad del producto (6 en un pack de 6 × 1 l); null si no se sabe. */
+  pack_size?: number | null;
   product: ApiProductoResumen;
   subtotal: number;
 };

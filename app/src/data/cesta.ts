@@ -15,6 +15,7 @@ function resumenVacio(): ResumenCesta {
     falta: [],
     precios: {},
     productos: {},
+    formatos: {},
   }));
   return resumir(cestas, 0);
 }

@@ -134,6 +134,7 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
                 <FilaDato
                   key={id}
                   etiqueta={mejor.productos[id] ?? nombre(id)}
+                  detalle={mejor.formatos[id]}
                   valor={precio}
                 />
               ))}
@@ -147,7 +148,12 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
             <View key={t.cadena}>
               <CabeceraSeccion titulo={`En ${nombreCadena(t.cadena)}`} />
               {Object.entries(t.precios).map(([id, precio]) => (
-                <FilaDato key={id} etiqueta={t.productos[id] ?? nombre(id)} valor={precio} />
+                <FilaDato
+                  key={id}
+                  etiqueta={t.productos[id] ?? nombre(id)}
+                  detalle={t.formatos[id]}
+                  valor={precio}
+                />
               ))}
             </View>
           ))}
