@@ -77,4 +77,4 @@ export function consulta(parametros: Record<string, string | number | undefined 
 }
 
 /** Texto para los estados de error de las pantallas que usan la API. */
-export const pistaError = 'Comprueba la conexión o cambia a datos de prueba en Cuenta.';
+export const pistaError = 'Comprueba la conexión y vuelve a intentarlo.';

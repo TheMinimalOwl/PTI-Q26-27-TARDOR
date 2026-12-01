@@ -54,8 +54,8 @@ export default function Lista() {
                   onPress={() => router.push('/ruta')}>
                   <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
                     {repartida.tiendas.length === 1
-                      ? 'Ver cómo llegar a la tienda'
-                      : `Ver ruta por las ${repartida.tiendas.length} tiendas`}
+                      ? 'Ver qué comprar en la tienda'
+                      : `Ver el reparto por las ${repartida.tiendas.length} tiendas`}
                   </ThemedText>
                 </Pressable>
               )}

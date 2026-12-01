@@ -158,11 +158,18 @@ export default function Ruta() {
     cesta.lista,
   );
   const total = unaTienda?.total ?? repartida.total;
+  // Sin ubicación de las tiendas (la API aún no la tiene) no hay mapa ni ruta que trazar: la
+  // pantalla queda como reparto de la lista por tiendas.
+  const conMapa = paradas.some((p) => p.coordenadas);
   const resumen = [plural(paradas.length, 'parada'), formatoPrecio(total)].join(' · ');
 
   return (
     <View style={[styles.raiz, { backgroundColor: theme.background }]}>
-      <MapaRuta paradas={paradas} alto={ALTO_MAPA + insets.top + altoMenuWeb} />
+      {conMapa ? (
+        <MapaRuta paradas={paradas} alto={ALTO_MAPA + insets.top + altoMenuWeb} />
+      ) : (
+        <View style={{ height: insets.top + altoMenuWeb + 64 }} />
+      )}
 
       <View style={[styles.hoja, { backgroundColor: theme.surface }]}>
         <View style={[styles.asa, { backgroundColor: theme.backgroundSelected }]} />
@@ -174,21 +181,33 @@ export default function Ruta() {
           <View style={styles.columna}>
             <View style={styles.titulo}>
               <ThemedText type="titulo">
-                {unaTienda ? `Cómo llegar a ${nombreCadena(unaTienda.cadena)}` : 'Ruta de tu lista'}
+                {unaTienda
+                  ? conMapa
+                    ? `Cómo llegar a ${nombreCadena(unaTienda.cadena)}`
+                    : `Tu lista en ${nombreCadena(unaTienda.cadena)}`
+                  : conMapa
+                    ? 'Ruta de tu lista'
+                    : 'Reparto de tu lista'}
               </ThemedText>
               <ThemedText type="cuerpo15Medio" themeColor="textSecondary">
                 {resumen}
               </ThemedText>
             </View>
 
-            <ControlSegmentado opciones={ruta.modos} seleccionada={modo} onCambiar={setModo} />
+            {conMapa ? (
+              <ControlSegmentado opciones={ruta.modos} seleccionada={modo} onCambiar={setModo} />
+            ) : (
+              <ThemedText type="pie">
+                Aún no tenemos la ubicación de las tiendas: aquí tienes qué comprar en cada cadena.
+              </ThemedText>
+            )}
 
             <View>
               {paradas.map((p, i) => (
                 <FilaPrecio
                   key={p.cadena}
                   cadena={p.cadena}
-                  detalle={`${i + 1} · ${p.direccion} · ${p.productos}`}
+                  detalle={[`${i + 1}`, p.direccion, p.productos].filter(Boolean).join(' · ')}
                   valor={formatoPrecio(p.total)}
                   nota={p.unidades === 1 ? '1 producto' : `${p.unidades} productos`}
                 />
@@ -207,7 +226,7 @@ export default function Ruta() {
             </View>
 
             <View>
-              <Boton etiqueta="Empezar ruta" onPress={() => empezarRuta(paradas, modo)} />
+              {conMapa && <Boton etiqueta="Empezar ruta" onPress={() => empezarRuta(paradas, modo)} />}
               {!unaTienda && mejor && (
                 <Boton
                   tipo="texto"

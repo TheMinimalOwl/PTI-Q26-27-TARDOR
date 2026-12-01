@@ -14,7 +14,7 @@ import { FilaPrecio } from '@/components/fila-precio';
 import { PantallaDetalle } from '@/components/pantalla-detalle';
 import { ThemedText } from '@/components/themed-text';
 import { CompararWeb } from '@/components/web/comparar-web';
-import { distanciaA, textoFalta, textoRepartida, useCesta } from '@/data/cesta';
+import { textoFalta, textoRepartida, useCesta } from '@/data/cesta';
 import { nombreLista, type ProductoLista } from '@/data/datos-ejemplo';
 import { useEscritorio } from '@/hooks/use-web';
 import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
@@ -66,12 +66,12 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
       pie={
         vista === 'En una tienda' && mejor ? (
           <Boton
-            etiqueta={`Cómo llegar a ${nombreCadena(mejor.cadena)}`}
+            etiqueta={`Toda la lista en ${nombreCadena(mejor.cadena)}`}
             onPress={() => router.push({ pathname: '/ruta', params: { cadena: mejor.cadena } })}
           />
         ) : (
           <Boton
-            etiqueta={`Ver ruta por las ${plural(repartida.tiendas.length, 'tienda')}`}
+            etiqueta={`Ver el reparto por las ${plural(repartida.tiendas.length, 'tienda')}`}
             onPress={() => router.push('/ruta')}
           />
         )
@@ -102,9 +102,7 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
                 key={fila.cadena}
                 cadena={fila.cadena}
                 mejor={i === 0}
-                detalle={[`${fila.tiene} de ${productos}`, distanciaA(fila.cadena)]
-                  .filter(Boolean)
-                  .join(' · ')}
+                detalle={`${fila.tiene} de ${productos}`}
                 valor={formatoPrecio(fila.total)}
                 nota={i === 0 ? 'Más barato' : `+${formatoPrecio(fila.diferencia)}`}
               />
@@ -119,7 +117,6 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
                   key={fila.cadena}
                   apagada
                   cadena={fila.cadena}
-                  detalle={distanciaA(fila.cadena)}
                   valor={`${fila.tiene} de ${productos}`}
                   nota={`${formatoPrecio(fila.total)} · ${textoFalta(fila.falta.length)}`}
                 />

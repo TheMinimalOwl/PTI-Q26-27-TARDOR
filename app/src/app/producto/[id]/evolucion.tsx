@@ -21,7 +21,7 @@ const periodos = ['6 meses', '2 años'] as const;
 type Periodo = (typeof periodos)[number];
 const MESES: Record<Periodo, number> = { '6 meses': 6, '2 años': 24 };
 
-/** C2 · Evolución del precio (datos de prueba o historial de la API). */
+/** C2 · Evolución del precio (historial de la API). */
 export default function Evolucion() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const ficha = useFicha(id, { comparar: false });

@@ -12,7 +12,7 @@ const CARGANDO = { estado: 'cargando' } as const;
 
 /**
  * Lanza `pedir` cuando cambian `claves` y cancela la petición anterior. Con `activa` a false no
- * pide nada (p. ej. en modo datos de prueba). `espera` retrasa la petición (búsqueda al escribir).
+ * pide nada (p. ej. si la consulta es demasiado corta). `espera` retrasa la petición (búsqueda al escribir).
  * Mientras la respuesta guardada sea de otras claves, el estado es «cargando».
  */
 export function usePeticion<T>(

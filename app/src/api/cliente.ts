@@ -96,5 +96,5 @@ export const api = {
     pedir<ApiListaOptimizada>('/shopping-list/optimize', signal, { items }),
 };
 
-/** Los ids de la API son números; los de los datos de prueba, palabras («aceite»). */
+/** Los ids de la API son números (los antiguos datos de prueba usaban palabras: «aceite»). */
 export const esIdApi = (id: string) => /^\d+$/.test(id);

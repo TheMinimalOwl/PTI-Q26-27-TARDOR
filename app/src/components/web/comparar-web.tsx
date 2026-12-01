@@ -144,11 +144,11 @@ export function CompararWeb({ resumen, lista }: Props) {
         <View style={styles.espacio} />
         {mejor ? (
           <Boton
-            etiqueta={`Cómo llegar a ${nombreCadena(mejor.cadena)}`}
+            etiqueta={`Toda la lista en ${nombreCadena(mejor.cadena)}`}
             onPress={() => router.push({ pathname: '/ruta', params: { cadena: mejor.cadena } })}
           />
         ) : (
-          <Boton etiqueta="Ver la ruta repartida" onPress={() => router.push('/ruta')} />
+          <Boton etiqueta="Ver el reparto por tiendas" onPress={() => router.push('/ruta')} />
         )}
       </View>
     </PaginaWeb>

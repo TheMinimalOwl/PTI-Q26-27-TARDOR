@@ -1,7 +1,7 @@
 import type { ResumenCesta } from '@/api/adaptadores';
-import { tiendas, type Coordenadas, type ProductoLista } from '@/data/datos-ejemplo';
+import { type Coordenadas, type ProductoLista } from '@/data/datos-ejemplo';
 import { consultaDe } from '@/data/estado-lista';
-import { enumerar, esCadenaConocida } from '@/utils/formato';
+import { enumerar } from '@/utils/formato';
 
 export type Parada = {
   cadena: string;
@@ -10,13 +10,14 @@ export type Parada = {
   productos: string;
   total: number;
   unidades: number;
-  /** null: cadena sin tienda conocida (no sale en el mapa). */
+  /** null: tienda sin ubicar (no sale en el mapa). Hoy siempre: la API aún no tiene tiendas. */
   coordenadas: Coordenadas | null;
 };
 
 /**
  * Paradas de la compra repartida, ordenadas de norte a sur (un recorrido sencillo sin cálculo
- * de rutas). Las tiendas son las de ejemplo de Gràcia: la API aún no expone tiendas.
+ * de rutas). La API aún no tiene la ubicación de las tiendas (las de ejemplo de Gràcia se
+ * quitaron con los datos de prueba): de momento ninguna parada tiene dirección ni coordenadas.
  */
 export function paradasDe(resumen: ResumenCesta, lista: ProductoLista[]): Parada[] {
   const nombre = (id: string) => {
@@ -25,15 +26,14 @@ export function paradasDe(resumen: ResumenCesta, lista: ProductoLista[]): Parada
   };
   return resumen.repartida.tiendas
     .map((t) => {
-      const tienda = esCadenaConocida(t.cadena) ? tiendas[t.cadena] : null;
       const ids = Object.keys(t.precios);
       return {
         cadena: t.cadena,
-        direccion: tienda?.direccion ?? 'Tienda sin ubicar',
+        direccion: '',
         productos: enumerar(ids.map(nombre)),
         total: t.total,
         unidades: ids.reduce((s, id) => s + (lista.find((p) => p.id === id)?.cantidad ?? 1), 0),
-        coordenadas: tienda?.coordenadas ?? null,
+        coordenadas: null as Coordenadas | null,
       };
     })
     .sort((a, b) => (b.coordenadas?.latitude ?? -90) - (a.coordenadas?.latitude ?? -90));
