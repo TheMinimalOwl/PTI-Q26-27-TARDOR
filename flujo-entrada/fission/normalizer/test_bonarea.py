@@ -41,6 +41,9 @@ CASES = [
     (ba("13*9", "Norit no més planxa 500ml", 2.95), "5.90", "l", "calculado"),
     # "0,00 €/m." no cuenta: se calcula con "1/2 m."
     (ba("13*10", "Baikim apòsits tira", 0.88, "0,00 €/m.", "1/2 m."), "1.76", "m", "calculado"),
+    # en castellano (/es/): "und." y "ud." en vez de "u."
+    (ba("13*12", "Huevos L rubios en estuche", 2.8, "0,23 €/und.", "12 und."), "0.23", "ud", "fuente"),
+    (ba("13*13", "Caldo en pastillas Maggi", 1.95, "", "32 ud."), "0.06", "ud", "calculado"),
 ]
 
 

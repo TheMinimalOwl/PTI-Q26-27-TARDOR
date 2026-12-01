@@ -384,15 +384,17 @@ def from_condis(p: dict) -> dict:
     }
 
 
-# bonÀrea: "10,15 €/kg", "33,07 €/l.", "0,23 €/u.", "0,10 €/d." (dosis), "0,08 €/m".
+# bonÀrea: "10,15 €/kg", "33,07 €/l.", "0,23 €/u.", "0,10 €/d." (dosis), "0,08 €/m". Desde
+# que se descarga en castellano (/es/) las unidades pueden venir como "und." o "ud.".
 # La etiqueta a veces va mal pero el valor es por unidad base: "300,00 €/ml." de un
 # ambientador de 7 ml a 2,10 € son 300 €/l; "57,65 €/g." son €/kg; "11,77 €/cl." son €/l.
 _BA_UNIT_PRICE = re.compile(r"^\s*([0-9.,]+)\s*€\s*/\s*([a-z]+)\.*\s*$", re.I)
 _BA_REF_FMT = {"kg": "kg", "k": "kg", "g": "kg", "l": "l", "ml": "l", "cl": "l",
-               "u": "ud", "d": "ud", "m": "m"}
-# Tamano: "aprox. 374 g", "70 cl.", "pack 6 u.", "100ml.", "16 d.", "1/2 m."
-_BA_SIZE = re.compile(r"(?:(\d+)\s*/\s*(\d+)|(\d+(?:[.,]\d+)?))\s*(kg|g|l|ml|cl|u|d|m)\b\.?", re.I)
-_BA_SIZE_FMT = {"kg": "kg", "g": "g", "l": "l", "ml": "ml", "cl": "cl", "u": "ud", "d": "ud", "m": "m"}
+               "u": "ud", "ud": "ud", "uds": "ud", "und": "ud", "d": "ud", "m": "m"}
+# Tamano: "aprox. 374 g", "70 cl.", "pack 6 u.", "12 und.", "100ml.", "16 d.", "1/2 m."
+_BA_SIZE = re.compile(r"(?:(\d+)\s*/\s*(\d+)|(\d+(?:[.,]\d+)?))\s*(kg|g|l|ml|cl|und|uds|ud|u|d|m)\b\.?", re.I)
+_BA_SIZE_FMT = {"kg": "kg", "g": "g", "l": "l", "ml": "ml", "cl": "cl", "und": "ud", "uds": "ud", "ud": "ud",
+                "u": "ud", "d": "ud", "m": "m"}
 
 
 def from_bonarea(p: dict) -> dict:

@@ -11,15 +11,19 @@ navegador y mirando qué pide); el scraper no necesita navegador:
 
 ```
 GET  https://www.bonarea-online.com/categories/x/13_300_010_010_020   → cookie de sesión anónima
-POST https://www.bonarea-online.com/ca/shop/ShoppingBody   reference=13*300*010*010*020
+POST https://www.bonarea-online.com/es/shop/ShoppingBody   reference=13*300*010*010*020
      → {"articles": [productos de la categoría], "nivells": [árbol completo de categorías], ...}
 ```
 
+- **En castellano** (`/es/` y `Accept-Language: es-ES`). Hasta el 30/11/2026 se pedía en
+  catalán (`/ca/`): los nombres llegaban como «Llet», «Ous», «Oli d'oliva» y las búsquedas
+  de la app, en castellano, no encontraban nada de bonÀrea. Los `identifier`, precios y
+  tamaños son los mismos en los dos idiomas, así que los productos se actualizan en su sitio.
 - Una llamada por categoría hoja devuelve **todos** sus productos (no hay paginación).
 - La primera respuesta ya trae el árbol entero: 725 hojas, de las que se recorren las 345 de
-  supermercado. Se excluyen las de primer nivel que no lo son (`SCRAPER_EXCLUDE`: Llar i
-  jardí, Electrodomèstics, Roba..., Informàtica i papereria, Joguines i món nadó,
-  Bricolatge, Automoció, Material ramader).
+  supermercado. Se excluyen las de primer nivel que no lo son (`SCRAPER_EXCLUDE`: Hogar y
+  jardín, Electrodomésticos, Ropa..., Informática y papelería, Juguetes y mundo bebé,
+  Bricolaje, Automoción, Material ganadero).
 - Catálogo completo (11/11/2026): **6.245 productos** en 345 peticiones, unos 18 minutos con
   3 s de pausa.
 - No tiene `robots.txt` (404) ni antibot.
@@ -28,18 +32,18 @@ Crudo que se publica (recortado). El scraper solo añade `category_path`, porque
 no dice en qué categoría está cada producto:
 
 ```python
-{"identifier": "13*5179", "description": "Pit filetejat de gall dindi 5 u.",
+{"identifier": "13*5179", "description": "Pechuga fileteada de pavo 5 und.",
  "priceToPay": 3.8, "unitPrice": "10,15 €/kg", "measurementUnit": "aprox. 374 g",
  "weightGrams": 374, "itsOnStock": True, "discount": 0,
- "urlFriendly": "https://www.bonarea-online.com/online/producte/pit-filetejat-de-gall-dindi-5-u/13_5179",
- "category_path": ["Alimentació", "Carns i ous", "Aus", "Gall dindi"], ...}
+ "urlFriendly": "https://www.bonarea-online.com/online/producto/pechuga-fileteada-de-pavo-5-und/13_5179",
+ "category_path": ["Alimentación", "Carnes y huevos", "Aves", "Pavo"], ...}
 ```
 
 ## Precio por unidad
 
 Lo calcula el normalizador de Fission (`from_bonarea` en `fission/normalizer/normalizer.py`):
 
-- `unitPrice` (`10,15 €/kg`, `33,07 €/l.`, `0,23 €/u.`, `0,10 €/d.`) en el 87 % de los
+- `unitPrice` (`10,15 €/kg`, `33,07 €/l.`, `0,23 €/u.` o `€/und.`, `0,10 €/d.`) en el 87 % de los
   productos: manda la fuente. Ojo: la etiqueta a veces va mal (`300,00 €/ml.` son €/l,
   `57,65 €/g.` son €/kg); el adaptador la corrige.
 - Si falta, se calcula con `measurementUnit` (`70 cl.`, `pack 6 u.`, `1/2 m.`) o, si

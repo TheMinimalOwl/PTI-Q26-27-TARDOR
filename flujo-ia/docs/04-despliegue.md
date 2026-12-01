@@ -159,7 +159,24 @@ curl -s localhost:8080/ask -H 'Content-Type: application/json' \
 
 curl -s localhost:8080/equiv -H 'Content-Type: application/json' \
   -d '{"id":"10001","chain":"carrefour"}' | python3 -m json.tool
+
+curl -s localhost:8080/embed -H "X-API-Key: $RAG_EMBED_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"texts":["Leche entera 1 L"],"kind":"passage"}' | head -c 200
 ```
+
+### Clave de `POST /embed`
+
+El endpoint de embeddings que usa API/BD pide la cabecera `X-API-Key`. La
+clave se pacta con ese equipo y va en un fichero aparte, no en la unit:
+
+```bash
+umask 077
+echo "RAG_EMBED_API_KEY=$(openssl rand -hex 32)" >> ~/.config/flujo-ia.env
+systemctl --user restart flujo-ia
+curl -s localhost:8080/health | python3 -c 'import json,sys; print(json.load(sys.stdin)["embed"])'
+```
+
+Sin la clave el servicio arranca igual, pero `/embed` responde 503.
 
 ## 4. Camino B · Kubernetes
 
@@ -237,4 +254,6 @@ un desarrollo pequeno (el cliente `nats-py` ya lo usa el consumer de ingesta).
 - [ ] `curl localhost:8080/health` devuelve `"ok": true`
 - [ ] La clave de Gemini **no** esta en el repo ni en un fichero con permisos
       abiertos
+- [ ] `/health` dice `"api_key_configurada": true` en `embed` y API/BD tiene la
+      misma clave
 - [ ] Hay espacio en disco para el modelo (`df -h`)

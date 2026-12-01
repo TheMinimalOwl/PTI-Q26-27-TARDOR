@@ -1,0 +1,103 @@
+# Front web (version web de la app Expo de app/) en el mismo cluster que la ingesta y la API.
+# Namespace `web`: nginx sirve los ficheros estaticos de la imagen pti/web:dev.
+# Lo aplica web-up.sh. Se publica en internet por el mismo Cloudflare Tunnel que la API
+# (namespace api): en el panel, el hostname del front apunta a
+# http://web.web.svc.cluster.local:80.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: web
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-nginx
+  namespace: web
+data:
+  default.conf: |
+    server {
+      listen 80;
+      server_name _;
+      root /usr/share/nginx/html;
+
+      # Sondas de Kubernetes: no salen en el log.
+      location = /healthz { access_log off; default_type text/plain; return 200 "ok\n"; }
+
+      # Ficheros con hash en el nombre (JS, CSS, fuentes): no cambian, cache larga.
+      location /_expo/ { expires 1y; add_header Cache-Control "public, immutable"; try_files $uri =404; }
+      location /assets/ { expires 7d; try_files $uri =404; }
+
+      # SPA: cualquier ruta que no sea un fichero (/producto/123, /lista...) devuelve
+      # index.html y el router de la app decide. index.html sin cache, para que un
+      # despliegue nuevo se vea al recargar.
+      location / {
+        try_files $uri $uri.html $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+      }
+
+      gzip on;
+      gzip_types text/css application/javascript application/json image/svg+xml;
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: web
+  labels:
+    app: web
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: nginx
+          image: pti/web:dev
+          imagePullPolicy: IfNotPresent   # la carga web-up.sh con minikube image load
+          ports:
+            - name: http
+              containerPort: 80
+          volumeMounts:
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: nginx-conf
+          configMap:
+            name: web-nginx
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: web
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

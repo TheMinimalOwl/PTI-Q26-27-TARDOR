@@ -2,7 +2,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Integer, Numeric, Select, and_, case, cast, func, literal, select
+from sqlalchemy import Integer, Numeric, and_, case, cast, func, literal, select, true
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from .models import Chain, Price, Product, Store
@@ -29,13 +29,25 @@ SIZE_FORMATS = {
 }
 
 
-def _latest_prices() -> Select:
-    """Preu més recent de cada producte (DISTINCT ON de PostgreSQL)."""
-    return (
+def _latest_price():
+    """Preu més recent del producte de la fila (JOIN LATERAL ... LIMIT 1).
+
+    Es busca producte a producte amb l'índex ix_prices_product_date, així que el cost depèn
+    dels productes trobats, no de quants preus hi ha a la taula. Abans era un DISTINCT ON
+    sobre tots els preus: PostgreSQL estima malament quants productes passen el filtre per
+    nom (unaccent ILIKE), triava un nested loop i el repetia per cada producte (35 s per a
+    «aceite oliva» amb 786.000 preus). Es fa servir amb `.join(latest, true())` (o
+    `.outerjoin` per mantenir els productes sense preu). A igualtat de dia, el de més id."""
+    latest = (
         select(Price)
-        .distinct(Price.product_id)
-        .order_by(Price.product_id, Price.observed_on.desc())
+        .where(Price.product_id == Product.id)
+        .order_by(Price.observed_on.desc(), Price.id.desc())
+        .limit(1)
+        .correlate(Product)
+        .subquery()
+        .lateral()
     )
+    return aliased(Price, latest)
 
 
 def _escape_like(text: str) -> str:
@@ -92,14 +104,46 @@ def _name_conditions(q: str) -> list:
     ]
 
 
-def _main_unit(session: Session, conditions: list) -> str | None:
-    """La unitat més freqüent entre els productes que compleixen `conditions`."""
+def _word_regex(word: str) -> str:
+    """Expressió regular de PostgreSQL per a `word` sencera; els signes van escapats
+    (a PostgreSQL, «\\» davant d'un caràcter que no és lletra ni xifra el fa literal)."""
+    return "".join(c if c.isalnum() else "\\" + c for c in word)
+
+
+def _relevance(q: str):
+    """Rellevància del nom per a la cerca `q` (expressió SQL, menys és millor):
+    0 = comença per la primera paraula i totes hi surten senceres («Leche entera» per a
+    «leche»); 1 = totes hi surten com a paraula sencera («Natillas de leche»); 2 = la resta,
+    alguna només com a tros de paraula («Salsa lechera»)."""
+    words = q.split()
+    if not words:
+        return literal(2)
+    name = func.unaccent(Product.name)
+    whole = and_(*[
+        name.regexp_match(func.unaccent(f"\\m{_word_regex(w)}\\M"), "i") for w in words
+    ])
+    starts = name.regexp_match(func.unaccent(f"^\\W*{_word_regex(words[0])}\\M"), "i")
+    return case((and_(starts, whole), 0), (whole, 1), else_=2)
+
+
+def _main_unit(session: Session, conditions: list, q: str) -> str | None:
+    """La unitat principal dels productes que compleixen `conditions`.
+
+    Es compta primer entre els més rellevants (`_relevance` 0, després ≤ 1) i només a
+    igualtat entre tots: per a «leche» guanyen els kg si es compten tots (natillas, formatges,
+    pa de llet…), però entre els que es diuen «Leche …» guanyen els litres."""
+    relevance = _relevance(q)
     return session.scalar(
         select(Product.unit)
         .join(Product.chain)
         .where(and_(*conditions), Product.unit.is_not(None))
         .group_by(Product.unit)
-        .order_by(func.count().desc(), Product.unit)
+        .order_by(
+            func.count().filter(relevance == 0).desc(),
+            func.count().filter(relevance <= 1).desc(),
+            func.count().desc(),
+            Product.unit,
+        )
         .limit(1)
     )
 
@@ -112,9 +156,11 @@ def search_products(
 
     Els preus unitaris només es poden comparar dins d'una mateixa unitat (una llauna
     a 0,52 €/ud no és més barata que un oli a 3,45 €/l). Per això primer van els
-    productes de la unitat principal (`unit` o, si no se'n demana cap, la més
-    freqüent entre els resultats) i després la resta. Retorna també aquesta unitat."""
-    latest = aliased(Price, _latest_prices().subquery())
+    productes de la unitat principal (`unit` o, si no se'n demana cap, la de
+    `_main_unit`) i després la resta. Dins de cada unitat, primer els més rellevants
+    (`_relevance`: per a «leche», la llet abans que les natillas) i després per preu.
+    Retorna també aquesta unitat."""
+    latest = _latest_price()
 
     conditions = _name_conditions(q)
     if chain:
@@ -125,14 +171,15 @@ def search_products(
     base = select(Product).join(Product.chain).where(and_(*conditions))
     total = session.scalar(select(func.count()).select_from(base.subquery()))
 
-    main_unit = unit or _main_unit(session, conditions)
-    order = [latest.unit_price.asc().nulls_last(), Product.name]
+    main_unit = unit or _main_unit(session, conditions, q)
+    # Product.id al final: amb el mateix preu i nom (p. ej. dues cadenes) l'ordre era a l'atzar.
+    order = [_relevance(q), latest.unit_price.asc().nulls_last(), Product.name, Product.id]
     if main_unit:
         order.insert(0, case((Product.unit == main_unit, 0), else_=1))
 
     rows = session.execute(
         base.add_columns(latest, Store.code)
-        .outerjoin(latest, latest.product_id == Product.id)
+        .outerjoin(latest, true())
         .outerjoin(Store, Store.id == latest.store_id)
         .options(joinedload(Product.chain))
         .order_by(*order)
@@ -158,7 +205,7 @@ def search_by_vector(
 
     Sense índex vectorial a propòsit: amb desenes de milers de productes la cerca exacta
     triga mil·lisegons, i un índex HNSW amb filtres de preu pot tornar menys de `top_k`."""
-    latest = aliased(Price, _latest_prices().subquery())
+    latest = _latest_price()
     distance = Product.embedding.cosine_distance(embedding).label("distance")
 
     conditions = [Product.embedding.is_not(None)]
@@ -174,7 +221,7 @@ def search_by_vector(
     rows = session.execute(
         select(Product, latest, Store.code, distance)
         .join(Product.chain)
-        .outerjoin(latest, latest.product_id == Product.id)
+        .outerjoin(latest, true())
         .outerjoin(Store, Store.id == latest.store_id)
         .where(and_(*conditions))
         .options(joinedload(Product.chain))
@@ -239,18 +286,18 @@ def cheapest_per_chain(
 ) -> tuple[str | None, list[tuple[ProductSummary, int, Decimal]]]:
     """Per a un article de la llista, el producte amb què surt més barat a cada cadena.
 
-    Només compara productes de la unitat principal (`unit` o la més freqüent).
+    Només compara productes de la unitat principal (`unit` o la de `_main_unit`).
     - Amb `amount` (p. ej. 3 l): paquets = amount ÷ mida del paquet (`_pack_size`), arrodonit
       cap amunt. Es tria el de menor cost = paquets × preu del paquet.
     - Sense `amount`: paquets = `quantity` i es tria el paquet més barat.
     A igualtat de cost, el de menor preu unitari. Els productes sense preu no compten.
     Retorna la unitat i, per cadena, (producte, paquets, cost)."""
-    latest = aliased(Price, _latest_prices().subquery())
+    latest = _latest_price()
 
     conditions = _name_conditions(q)
     if chains:
         conditions.append(Chain.slug.in_(chains))
-    main_unit = unit or _main_unit(session, conditions)
+    main_unit = unit or _main_unit(session, conditions, q)
     if main_unit is None:
         return None, []
     conditions.append(Product.unit == main_unit)
@@ -270,7 +317,7 @@ def cheapest_per_chain(
     rows = session.execute(
         select(Product, latest, Store.code, packs, cost)
         .join(Product.chain)
-        .join(latest, latest.product_id == Product.id)
+        .join(latest, true())
         .join(Store, Store.id == latest.store_id)
         .where(and_(*conditions))
         .options(joinedload(Product.chain))

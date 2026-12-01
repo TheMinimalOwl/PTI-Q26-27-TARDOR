@@ -191,6 +191,45 @@ def test_lista_usa_el_tamano_de_la_etiqueta(client):
     assert (line["packs"], line["subtotal"]) == (3, 6.63)
 
 
+def test_busqueda_prioriza_el_nombre_que_empieza_por_la_consulta(client):
+    # A les dades reals, «leche» surt en més productes en kg (natillas, formatges, pa de
+    # llet…) que en litres, i abans la unitat principal era kg: la llet no sortia. Ara la
+    # unitat es tria entre els que es diuen «Leche …», i dins d'una unitat van primer els
+    # més rellevants encara que siguin més cars.
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def item(pid, name, unit, total):
+        return NormalizedItem(
+            id=pid, name=name, category="Lácteos", size="1", size_format=unit, unit=unit,
+            total=Decimal(total), unit_price=Decimal(total), unit_src="fuente", url="",
+        )
+
+    with SessionLocal() as session, session.begin():
+        upsert_batch(session, Batch(chain="mercadona", ts=datetime.now(timezone.utc), items=[
+            item("test-natillas", "Natillas de leche", "kg", "0.10"),
+            item("test-queso", "Queso de leche cruda", "kg", "0.11"),
+            item("test-pan", "Pan de leche", "kg", "0.12"),
+            item("test-salsa", "Salsa lechera", "kg", "0.13"),
+            item("test-batido", "Batido con leche", "l", "0.05"),
+        ]))
+    cache.invalidate()
+
+    page = client.get("/products/search", params={"q": "leche"}).json()
+    assert page["unit"] == "l"  # 4 «Leche entera» (una per cadena) en l, 0 en kg
+    names = [i["name"] for i in page["items"]]
+    assert names[:4] == ["Leche entera pack 6 x 1 L"] * 4
+    assert names[4] == "Batido con leche"  # més barat, però no comença per «leche»
+    assert names[-1] == "Salsa lechera"  # kg i només tros de paraula
+
+    res = _optimize(client, [{"q": "leche"}], chains=["mercadona"])
+    assert res["baskets"][0]["lines"][0]["product"]["unit"] == "l"
+
+
 def test_ejemplos_de_swagger_funcionan(client):
     # Els exemples del desplegable de /docs han de donar un preu final amb les dades de demo.
     from app.main import LIST_EXAMPLES

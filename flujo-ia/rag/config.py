@@ -153,3 +153,25 @@ TEMPERATURE = float(os.environ.get("RAG_TEMPERATURE", "0"))
 # Cuota que se manda al LLM como contexto. Es un LLM pequeno en local: pasarle
 # 20 productos cuesta tiempo sin aportar (el recall@k ya se mide aparte).
 MAX_CONTEXT_ITEMS = int(os.environ.get("RAG_MAX_CONTEXT_ITEMS", "6"))
+
+
+# ---------------------------------------------------------------------------
+# Endpoint /embed (contrato con API/BD)
+# ---------------------------------------------------------------------------
+
+# El equipo de API/BD guarda los vectores en `products.embedding`
+# (pgvector, 384 dim), asi que /embed va fijado a e5-small: no sigue a
+# RAG_EMBED_MODEL, porque cambiar de modelo rompe la columna de la BD.
+EMBED_ENDPOINT_MODEL = "e5-small"
+EMBED_KINDS = ("passage", "query")
+EMBED_MAX_TEXTS = int(os.environ.get("RAG_EMBED_MAX_TEXTS", "256"))
+EMBED_MAX_CHARS = int(os.environ.get("RAG_EMBED_MAX_CHARS", "2000"))
+
+
+def embed_api_key() -> str | None:
+    """Clave compartida con API/BD para `POST /embed` (cabecera `X-API-Key`).
+
+    Se lee en cada peticion (no al importar) para poder rotarla en tests y
+    para que un servicio sin clave configurada rechace todo en vez de abrirse.
+    """
+    return os.environ.get("RAG_EMBED_API_KEY") or None
