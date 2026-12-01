@@ -7,7 +7,9 @@ categoria y por precio *antes* de elegir los k mejores, no despues.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from .embeddings import Embedder
@@ -22,6 +24,24 @@ def _dec(v) -> Decimal | None:
         return Decimal(str(v))
     except Exception:
         return None
+
+
+# "menos de 2 euros", "por debajo de 3 €", "hasta 5 eur", "maximo 1,50 euros"...
+_PRESUPUESTO = re.compile(
+    r"(?:menos de|por debajo de|hasta|m[aá]ximo(?: de)?|no m[aá]s de)\s*"
+    r"(\d+(?:[.,]\d+)?)\s*(?:€|eur(?:os?)?\b)",
+    re.IGNORECASE,
+)
+
+
+def con_presupuesto(question: str, filters: "Filters | None") -> "Filters | None":
+    """Si la pregunta pone un precio maximo y `filters` no, lo anade como `max_total`:
+    con "algo para desayunar por menos de 2 euros" la busqueda devolvia productos de
+    mas de 2 EUR y el asistente contestaba que no habia nada."""
+    m = _PRESUPUESTO.search(question or "")
+    if not m or (filters is not None and filters.max_total is not None):
+        return filters
+    return replace(filters or Filters(), max_total=m.group(1).replace(",", "."))
 
 
 @dataclass
@@ -156,6 +176,36 @@ class Retriever:
             )
             for v in vectors
         ]
+
+    def cadenas(self) -> list[str]:
+        return sorted({str(d.get("chain")) for d in self.store.docs if d.get("chain")})
+
+    def search_por_cadena(
+        self, query: str, k_por_cadena: int = 3, filters: Filters | None = None
+    ) -> list[Hit]:
+        """Los `k_por_cadena` mas parecidos de **cada** cadena, juntos y por puntuacion.
+
+        Para preguntas como "donde esta mas barata la leche": el top-k de todo el
+        catalogo suele ser de una sola cadena (las similitudes de e5 son muy planas) y
+        el asistente acababa diciendo que la mas barata era de Mercadona sin haber visto
+        las demas. Si `filters` ya fija una cadena, es una busqueda normal.
+        """
+        cadenas = self.cadenas()
+        if (filters and (filters.chain or filters.chains)) or len(cadenas) < 2:
+            return self.search(query, k=k_por_cadena * max(len(cadenas), 1), filters=filters)
+        qv = self.embedder.encode_one(query, is_query=True)  # una sola vez para todas
+        base = filters or Filters()
+
+        def una(cadena: str) -> list[Hit]:
+            f = replace(base, chain=cadena)
+            if hasattr(self.store, "search_query"):  # ApiStore: una peticion por cadena
+                return self.store.search_query(query, qv, k=k_por_cadena, filters=f)
+            return self.store.search(qv, k=k_por_cadena, where=f.matches, filters=f)
+
+        with ThreadPoolExecutor(max_workers=len(cadenas)) as pool:
+            hits = [h for lista in pool.map(una, cadenas) for h in lista]
+        hits.sort(key=lambda h: -h.score)
+        return [replace(h, rank=i + 1) for i, h in enumerate(hits)]
 
     def encode_products(self, products: list[Product]) -> list:
         """Codifica varios productos origen en una sola pasada."""

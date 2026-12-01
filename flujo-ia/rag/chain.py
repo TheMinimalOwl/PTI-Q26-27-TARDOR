@@ -29,7 +29,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda, RunnablePassthrough
 
 from .llm import BaseLLM, extract_json
-from .retriever import Filters, Retriever
+from .retriever import Filters, Retriever, con_presupuesto
 from .store import Hit
 
 # ---------------------------------------------------------------------------
@@ -94,7 +94,9 @@ PROMPT_QA = ChatPromptTemplate.from_messages(
             "Eres un asistente de un comparador de precios de supermercado. Respondes "
             "en español usando SOLO los datos del contexto. Cita los productos que "
             "usas con su identificador entre corchetes, por ejemplo [12345]. Si la "
-            "respuesta no esta en el contexto, dilo: no inventes precios ni productos.",
+            "respuesta no esta en el contexto, dilo: no inventes precios ni productos. "
+            "Hablas con un cliente: nunca menciones el \"contexto\", la busqueda ni como "
+            "funcionas; si algo no esta, di que no lo has encontrado.",
         ),
         (
             "human",
@@ -108,7 +110,9 @@ PROMPT_QA = ChatPromptTemplate.from_messages(
             "  producto.\n"
             "- Da siempre las cifras: precio total y precio unitario, con su unidad (EUR, EUR/l,\n"
             "  EUR/kg, EUR/ud...). No digas \"el mas barato\" sin decir cuanto cuesta.\n"
-            "- Si hay empate, di que hay empate y nombra las opciones.\n\n"
+            "- Si hay empate, di que hay empate y nombra las opciones.\n"
+            "- Si preguntan donde es mas barato, compara el mismo producto entre todas las\n"
+            "  cadenas que aparezcan y di en cuales no lo has encontrado.\n\n"
             "Formato de la respuesta:\n"
             "RESPUESTA: <respuesta directa, 1-3 frases, con las cifras>\n"
             "FUENTES: [id] nombre - <motivo>; [id] nombre - <motivo>\n",
@@ -282,6 +286,21 @@ def cadena_equivalencia(
     )
 
 
+# Candidatos de cada cadena para una pregunta: con 5 cadenas, 15 productos en el contexto.
+K_POR_CADENA = 3
+
+
+def recuperar_para_pregunta(
+    retriever: Retriever, question: str, k: int, filters: Filters | None
+) -> list[Hit]:
+    """Productos para responder una pregunta: con el presupuesto de la pregunta como filtro
+    y unos cuantos de cada cadena (ver `Retriever.search_por_cadena`)."""
+    filters = con_presupuesto(question, filters)
+    if hasattr(retriever, "search_por_cadena"):
+        return retriever.search_por_cadena(question, k_por_cadena=K_POR_CADENA, filters=filters)
+    return retriever.search(question, k=k, filters=filters)
+
+
 def cadena_qa(
     retriever: Retriever, llm: BaseLLM, k: int = 6, filters: Filters | None = None
 ) -> Runnable:
@@ -290,7 +309,7 @@ def cadena_qa(
     def recuperar(state: dict) -> dict:
         vector = state.get("vector")
         if vector is None:
-            hits = retriever.search(state["question"], k=k, filters=filters)
+            hits = recuperar_para_pregunta(retriever, state["question"], k, filters)
         else:
             hits = retriever.store.search(
                 vector, k=k, where=filters.matches if filters else None, filters=filters
@@ -342,7 +361,7 @@ def flujo_qa(
     separa sobre la marcha para que la app pinte solo la respuesta (antes
     le llegaban las cabeceras del prompt) y `fin` trae los ids citados.
     """
-    hits = retriever.search(question, k=k, filters=filters)
+    hits = recuperar_para_pregunta(retriever, question, k, filters)
     contexto = format_context(hits)
     mensajes = PROMPT_QA.format_messages(question=question, context=contexto)
     sistema, usuario = partir_mensajes(mensajes)

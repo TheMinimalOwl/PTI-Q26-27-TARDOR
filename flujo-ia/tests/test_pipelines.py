@@ -177,3 +177,37 @@ def test_equivalencia_pide_la_cadena_destino_a_la_api(con_llm):
     res = equivalencia(retriever, llm, docs[0], chain_destino="consum")
     assert [h.doc["id"] for h in res.candidatos] == ["c1"]
     assert res.pid_elegido == "c1"
+
+
+def test_presupuesto_de_la_pregunta_como_filtro():
+    from decimal import Decimal
+
+    from rag.retriever import con_presupuesto
+
+    assert con_presupuesto("algo para desayunar por menos de 2 euros", None).max_total == Decimal("2")
+    assert con_presupuesto("aceite hasta 5,50 €", None).max_total == Decimal("5.50")
+    assert con_presupuesto("leche máximo 1 eur", None).max_total == Decimal("1")
+    assert con_presupuesto("leche entera 2 l", None) is None  # "2 l" no es un precio
+    # un filtro explicito manda sobre la frase
+    assert con_presupuesto("menos de 2 euros", Filters(max_total="3")).max_total == Decimal("3")
+    assert con_presupuesto("menos de 2 euros", Filters(chain="consum")).chain == "consum"
+
+
+def test_pregunta_recupera_de_todas_las_cadenas():
+    # 10 leches de Mercadona mas parecidas que la de Consum: con el top-k de todo el catalogo
+    # el asistente solo veia Mercadona. Ahora ve unas cuantas de cada cadena.
+    from rag.chain import recuperar_para_pregunta
+
+    docs = [{"id": f"m{i}", "name": f"Leche mercadona {i}", "chain": "mercadona", "total": "1"} for i in range(10)]
+    docs.append({"id": "c1", "name": "Leche entera", "chain": "consum", "total": "0.9"})
+    docs.append({"id": "c2", "name": "Leche cara", "chain": "consum", "total": "3"})
+    store = VectorStore(dim=3)
+    store.add(np.array([[0.0, 1.0, 1.0]] * 10 + [[0.0, 1.0, 0.2], [0.0, 1.0, 0.1]], dtype=np.float32), docs)
+    r = Retriever(FakeEmbedder(), store)
+
+    hits = recuperar_para_pregunta(r, "leche mercadona", 5, None)
+    assert {h.doc["chain"] for h in hits} == {"mercadona", "consum"}
+    assert [h.rank for h in hits] == list(range(1, len(hits) + 1))
+    # y con presupuesto no entra la leche de 3 EUR
+    hits = recuperar_para_pregunta(r, "leche mercadona por menos de 2 euros", 5, None)
+    assert "c2" not in {h.doc["id"] for h in hits} and "c1" in {h.doc["id"] for h in hits}
