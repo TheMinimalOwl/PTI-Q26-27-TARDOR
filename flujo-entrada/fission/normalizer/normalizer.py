@@ -322,6 +322,10 @@ def _ge_size(name: str) -> tuple[Decimal | None, str]:
     return size, unit
 
 
+def _caprabo_image(pid) -> str:
+    return f"https://www.capraboacasa.com/images/{pid}.jpg" if pid else ""
+
+
 def from_caprabo(p: dict) -> dict:
     """Producto crudo de Caprabo (HTML de capraboacasa.com) -> forma comun.
 
@@ -354,12 +358,19 @@ def from_caprabo(p: dict) -> dict:
         "price_instructions": pi,
         "share_url": p.get("url", ""),
         "categories": [{"name": cat}] if cat else [],
+        # La web la sirve desde aqui con el id (el HTML trae tambien `_x`, mas grande, pero
+        # esa da 403 fuera de su web). Comprobado el 01/12/2026.
+        "thumbnail": _caprabo_image(p.get("id")),
     }
 
 
 # "5,28€/Kilo", "0,23€/100 ml", "12,10€/Kilo PNE" (peso neto escurrido)
 _CONDIS_ZERO = re.compile(r"\s+0\s*(?:kg|g|l|ml|cl|u)\s*$", re.I)
 _CONDIS_PUM = re.compile(r"^\s*([0-9.,]+)\s*€\s*/\s*(.+?)\s*(?:PNE)?\s*$", re.I)
+
+
+def _condis_image(pid) -> str:
+    return f"https://cdn.condis.es/fit-in/300x300/es/products/{pid}.jpg" if pid else ""
 
 
 def from_condis(p: dict) -> dict:
@@ -393,6 +404,9 @@ def from_condis(p: dict) -> dict:
         "price_instructions": pi,
         "share_url": f"https://compraonline.condis.es{url}" if url.startswith("/") else url,
         "categories": [{"name": cat}] if cat else [],
+        # `images` ("/images/catalog/large/...") da 404; la web la saca de este CDN con el id
+        # y el tamano que se pida (comprobado el 01/12/2026).
+        "thumbnail": _condis_image(p.get("id")),
     }
 
 

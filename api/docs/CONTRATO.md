@@ -123,8 +123,8 @@ Ejemplo de `GET /products/search?q=aceite&limit=1`:
 }
 ```
 
-`image` es la foto del producto en la web de la cadena (`null` si no la tenemos): hoy
-Mercadona, Consum y bonÀrea. La app la enlaza tal cual.
+`image` es la foto del producto en la web de la cadena (`null` si no la tenemos), de las
+cinco cadenas. La app la enlaza tal cual.
 
 Las respuestas de búsqueda y detalle llevan la cabecera `X-Cache: HIT|MISS`.
 

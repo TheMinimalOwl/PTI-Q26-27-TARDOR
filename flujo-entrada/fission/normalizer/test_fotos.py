@@ -1,10 +1,10 @@
 """Prueba de la foto de producto (`image`).
 `python test_fotos.py`
 
-Mercadona (`thumbnail`), Consum (`media`) y bonÀrea (`image`, nombre de fichero) traen una
-URL que se puede mostrar desde otra web (comprobado el 01/12/2026). Condis y Caprabo aun no:
-su `image` queda vacio. En la linea de texto va al final como `img=<url>`: el writer
-antiguo la ignora porque solo busca `src=` en el ultimo campo.
+Mercadona (`thumbnail`), Consum (`media`) y bonÀrea (`image`, nombre de fichero) traen la
+URL; Condis (cdn.condis.es) y Caprabo (/images/<id>.jpg) se construyen con el id. Todas se
+pueden mostrar desde otra web (comprobado el 01/12/2026). En la linea de texto va al final
+como `img=<url>`: el writer antiguo la ignora porque solo busca `src=` en el ultimo campo.
 """
 
 import ast
@@ -44,7 +44,11 @@ def check_cases() -> None:
     assert normalize_record(sin)["image"] == ""
     assert " img=" not in to_clean_txt([sin])
     assert normalize_record({**BONAREA, "image": []})["image"] == ""
-    print("OK: foto de Mercadona, Consum y bonÀrea; vacia si no hay")
+    condis = {"id": "116335", "description": "Tortillas", "price": {"current": 1.5}, "url": "/x/p/116335/es_ES"}
+    assert normalize_record(condis)["image"] == "https://cdn.condis.es/fit-in/300x300/es/products/116335.jpg"
+    caprabo = {"platform": "caprabo", "id": "13899893", "name": "Naranja", "price": 3.99, "url": "https://x"}
+    assert normalize_record(caprabo)["image"] == "https://www.capraboacasa.com/images/13899893.jpg"
+    print("OK: foto de las cinco cadenas; vacia si no hay")
 
 
 def check_formatos() -> None:
@@ -58,7 +62,7 @@ def check_formatos() -> None:
 
 def check_dumps() -> None:
     base = Path(__file__).resolve().parents[2] / "scrappers"
-    for chain in ("consum", "bonarea"):
+    for chain in ("consum", "bonarea", "condis", "caprabo"):
         dumps = sorted((base / f"scrapper_{chain}" / "out").glob(f"{chain}_*.txt"))
         if not dumps:
             print(f"(sin volcado real de {chain})")
