@@ -116,7 +116,7 @@ function ProductoMovil(props: PropsFicha) {
                     : 'Sin este producto'
               }
               valor={disponible ? formatoPrecio(fila.precio!) : undefined}
-              nota={disponible ? (mejor ? 'Más barato' : fila.precioUnidad) : undefined}
+              nota={disponible ? (mejor ? ficha.mejor?.nota : fila.precioUnidad) : undefined}
               oferta={disponible ? fila.oferta : undefined}
             />
           );
@@ -137,13 +137,19 @@ function ProductoMovil(props: PropsFicha) {
               router.push({ pathname: '/producto/[id]/evolucion', params: { id: ficha.id } })
             }
           />
-          <GraficaPrecio
-            valores={serie.valores}
-            guias={serie.guias}
-            eje={serie.eje}
-            maximo={serie.maximo}
-            alto={150}
-          />
+          {serie.estable ? (
+            <ThemedText type="cuerpo15">
+              {`Precio estable: ${formatoPrecio(serie.maximo.precio)} desde el ${serie.desde}.`}
+            </ThemedText>
+          ) : (
+            <GraficaPrecio
+              valores={serie.valores}
+              guias={serie.guias}
+              eje={serie.eje}
+              maximo={serie.maximo}
+              alto={150}
+            />
+          )}
         </View>
       )}
     </PantallaDetalle>

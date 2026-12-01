@@ -4,6 +4,7 @@ import { serieDesdeHistorial, tendenciaDesdeSerie, useProductoApi, type Producto
 import type { EstadoPeticion } from '@/api/use-peticion';
 import { Cadenas } from '@/constants/theme';
 import { type ProductoLista } from '@/data/datos-ejemplo';
+import { useLista } from '@/data/estado-lista';
 import { formatoPrecio, formatoPrecioUnidad } from '@/utils/formato';
 import { fechaCorta } from '@/utils/meses';
 
@@ -29,7 +30,8 @@ export type FichaProducto = {
   /** URL de la foto (API). */
   foto?: string;
   categoria?: string;
-  mejor: { cadena: string; precio: number } | null;
+  /** `nota`: «Más barato» o, si hay empate, por qué gana esa cadena. */
+  mejor: { cadena: string; precio: number; nota: string } | null;
   tendencia: string | null;
   /** Una fila por cadena: primero las 5 en su orden fijo y después las que la app no conoce. */
   filas: FilaFicha[];
@@ -51,7 +53,10 @@ const ordenFijo = (cadena: string) => {
   return i === -1 ? Cadenas.length : i;
 };
 
-function fichaDeApi({ producto, historial, otrasCadenas }: ProductoApi): FichaProducto {
+function fichaDeApi(
+  { producto, historial, otrasCadenas }: ProductoApi,
+  lista: ProductoLista[],
+): FichaProducto {
   const total = producto.price?.total ?? null;
   const propia: FilaFicha & { valorUnidad?: number } = {
     cadena: producto.chain.slug,
@@ -72,13 +77,26 @@ function fichaDeApi({ producto, historial, otrasCadenas }: ProductoApi): FichaPr
       idProducto: e.id,
     }));
   const filas = [propia, ...otras].sort((a, b) => ordenFijo(a.cadena) - ordenFijo(b.cadena));
-  // «Más barato» compara el precio de una unidad (todas son de la misma unidad).
-  const mejor = [propia, ...otras]
-    .filter((f) => f.precio !== undefined)
-    .reduce<(typeof otras)[number] | typeof propia | null>(
-      (m, f) => (!m || (f.valorUnidad ?? Infinity) < (m.valorUnidad ?? Infinity) ? f : m),
-      null,
-    );
+  // «Más barato» compara el precio de una unidad (todas son de la misma unidad). Si varias
+  // empatan, gana la cadena donde ya compras más productos de tu lista: así hay menos viajes.
+  const enLista = (cadena: string) => lista.filter((p) => p.cadena === cadena).length;
+  const conPrecio = [propia, ...otras].filter((f) => f.precio !== undefined);
+  const minimo = Math.min(...conPrecio.map((f) => f.valorUnidad ?? Infinity));
+  const empatadas = conPrecio.filter((f) => (f.valorUnidad ?? Infinity) - minimo < 0.005);
+  const mejor =
+    [...empatadas].sort(
+      (a, b) =>
+        enLista(b.cadena) - enLista(a.cadena) ||
+        Number(b === propia) - Number(a === propia) ||
+        ordenFijo(a.cadena) - ordenFijo(b.cadena),
+    )[0] ?? null;
+  const notaMejor = !mejor
+    ? ''
+    : empatadas.length < 2
+      ? 'Más barato'
+      : enLista(mejor.cadena) > 0
+        ? `Mismo precio · ya compras ${enLista(mejor.cadena)} aquí`
+        : `Mismo precio en ${empatadas.length} cadenas`;
   const serie = serieDesdeHistorial(historial.points);
   const formato = [producto.size, producto.size_format].filter(Boolean).join(' ').trim();
 
@@ -90,7 +108,10 @@ function fichaDeApi({ producto, historial, otrasCadenas }: ProductoApi): FichaPr
     formato,
     foto: producto.image ?? undefined,
     categoria: producto.category || undefined,
-    mejor: mejor?.precio !== undefined ? { cadena: mejor.cadena, precio: mejor.precio } : null,
+    mejor:
+      mejor?.precio !== undefined
+        ? { cadena: mejor.cadena, precio: mejor.precio, nota: notaMejor }
+        : null,
     // El historial es el de este producto: solo vale si el más barato es él mismo.
     tendencia:
       total != null && mejor === propia ? tendenciaDesdeSerie(serie, total) : null,
@@ -127,8 +148,9 @@ export function useFicha(
 ): EstadoPeticion<FichaProducto | null> {
   const desdeApi = esIdApi(id);
   const peticion = useProductoApi(id, { comparar, activa: desdeApi });
+  const lista = useLista();
   if (!desdeApi) return { estado: 'ok', datos: null, reintentar: peticion.reintentar };
-  return peticion.estado === 'ok' ? { ...peticion, datos: fichaDeApi(peticion.datos) } : peticion;
+  return peticion.estado === 'ok' ? { ...peticion, datos: fichaDeApi(peticion.datos, lista) } : peticion;
 }
 
 /** Ids de las cadenas de la ficha, en orden de precio (la tabla de W3 va de más barato a más caro). */

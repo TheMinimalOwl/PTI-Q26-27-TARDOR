@@ -52,12 +52,13 @@ export function CompararWeb({ resumen, lista }: Props) {
 
         {lista.map((p) => {
           const precios = columnas.map((c) => cestaDe(c)?.precios[p.id]);
-          const definidos = precios.filter((v): v is number => v !== undefined);
-          const minimo = definidos.length ? Math.min(...definidos) : undefined;
+          // Una sola cadena resaltada por producto: la del reparto (en un empate, la que tiene
+          // más productos de la lista, para hacer menos viajes).
+          const elegida = repartida.donde[p.id];
           return (
             <FilaTabla key={p.id}>
               <Celda>
-                <FotoProducto formato={p.formato} tamano={48} />
+                <FotoProducto formato={p.formato} foto={p.foto} tamano={80} />
                 <View style={styles.texto}>
                   <ThemedText type="cuerpo15Medio">{p.nombre}</ThemedText>
                   <ThemedText type="pie">
@@ -66,7 +67,7 @@ export function CompararWeb({ resumen, lista }: Props) {
                 </View>
               </Celda>
               {precios.map((precio, i) => {
-                const esMejor = precio !== undefined && precio === minimo;
+                const esMejor = precio !== undefined && columnas[i] === elegida;
                 return (
                   <Celda key={columnas[i]} derecha ancho={ANCHO_CADENA} mejor={esMejor}>
                     <PrecioCelda

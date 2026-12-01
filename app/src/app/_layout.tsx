@@ -14,6 +14,22 @@ SplashScreen.preventAutoHideAsync();
 
 const web = Platform.OS === 'web';
 
+/**
+ * Web: quita la pantalla de carga de public/index.html cuando la app ya pinta. Espera dos fotogramas
+ * para que el primer render esté en pantalla y se desvanece en vez de desaparecer de golpe.
+ */
+function quitarPantallaCarga() {
+  if (!web || typeof document === 'undefined') return;
+  const capa = document.getElementById('cargando');
+  if (!capa) return;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      capa.classList.add('sa-oculto');
+      setTimeout(() => capa.remove(), 300);
+    }),
+  );
+}
+
 export default function RootLayout() {
   const scheme = useColorScheme();
   const colors = Colors[scheme];
@@ -45,6 +61,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded || fontError) {
       SplashScreen.hideAsync();
+      quitarPantallaCarga();
     }
   }, [fontsLoaded, fontError]);
 

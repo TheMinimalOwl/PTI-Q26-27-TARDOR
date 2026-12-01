@@ -43,22 +43,78 @@ export type ResumenCesta = {
   completas: (CestaCadena & { diferencia: number })[];
   /** Cadenas a las que les falta algo, con más productos primero. */
   incompletas: CestaCadena[];
-  /** Cada producto donde sale más barato, agrupado por tienda. */
-  repartida: { total: number; ahorro: number | null; tiendas: CestaCadena[] };
+  /**
+   * Cada producto donde sale más barato, agrupado por tienda. `donde`: id del producto → cadena
+   * elegida (en un empate, la que tiene más productos de la lista; ver repartirConMenosViajes).
+   */
+  repartida: {
+    total: number;
+    ahorro: number | null;
+    tiendas: CestaCadena[];
+    donde: Record<string, string>;
+  };
 };
 
+/** Diferencia por debajo de la cual dos precios se consideran iguales (medio céntimo). */
+const EMPATE = 0.005;
+
+/**
+ * Para cada producto de la lista, la cadena donde comprarlo: la más barata. Si varias empatan,
+ * gana la que tiene más productos de la lista, después la que puede llevarse más productos al
+ * precio mínimo y después la de cesta más barata. Así el reparto pide menos viajes.
+ */
+export function repartirConMenosViajes(cestas: CestaCadena[]): Record<string, string> {
+  const ids = [...new Set(cestas.flatMap((c) => Object.keys(c.precios)))];
+  const candidatas = ids.map((id) => {
+    const con = cestas.filter((c) => c.precios[id] !== undefined);
+    const minimo = Math.min(...con.map((c) => c.precios[id]));
+    return [id, con.filter((c) => c.precios[id] - minimo < EMPATE)] as const;
+  });
+  const veces = new Map<string, number>();
+  for (const [, cs] of candidatas) {
+    for (const c of cs) veces.set(c.cadena, (veces.get(c.cadena) ?? 0) + 1);
+  }
+  return Object.fromEntries(
+    candidatas.map(([id, cs]) => [
+      id,
+      [...cs].sort(
+        (a, b) =>
+          b.tiene - a.tiene ||
+          (veces.get(b.cadena) ?? 0) - (veces.get(a.cadena) ?? 0) ||
+          a.total - b.total,
+      )[0].cadena,
+    ]),
+  );
+}
+
+/** Las cestas de cada tienda del reparto, a partir de `donde`. */
+function tiendasDelReparto(cestas: CestaCadena[], donde: Record<string, string>): CestaCadena[] {
+  return cestas
+    .map((c) => {
+      const ids = Object.keys(donde).filter((id) => donde[id] === c.cadena);
+      return {
+        cadena: c.cadena,
+        total: ids.reduce((s, id) => s + c.precios[id], 0),
+        tiene: ids.length,
+        falta: [],
+        precios: Object.fromEntries(ids.map((id) => [id, c.precios[id]])),
+        productos: Object.fromEntries(
+          ids.filter((id) => c.productos[id]).map((id) => [id, c.productos[id]]),
+        ),
+      };
+    })
+    .filter((t) => t.tiene > 0);
+}
+
 /** Ordena y calcula diferencias y ahorro a partir de las cestas por cadena y la repartida. */
-export function resumir(
-  cestas: CestaCadena[],
-  tiendas: CestaCadena[],
-  productos: number,
-  ahorro?: number | null,
-): ResumenCesta {
+export function resumir(cestas: CestaCadena[], productos: number): ResumenCesta {
   const completas = cestas.filter((c) => c.falta.length === 0).sort((a, b) => a.total - b.total);
   const incompletas = cestas
     .filter((c) => c.falta.length > 0 && c.tiene > 0)
     .sort((a, b) => b.tiene - a.tiene || a.total - b.total);
   const mejor = completas[0]?.total;
+  const donde = repartirConMenosViajes(cestas);
+  const tiendas = tiendasDelReparto(cestas, donde);
   const total = tiendas.reduce((s, t) => s + t.total, 0);
   return {
     productos,
@@ -66,8 +122,9 @@ export function resumir(
     incompletas,
     repartida: {
       total,
-      ahorro: ahorro !== undefined ? ahorro : mejor !== undefined ? mejor - total : null,
+      ahorro: mejor !== undefined ? Math.round((mejor - total) * 100) / 100 : null,
       tiendas,
+      donde,
     },
   };
 }
@@ -91,19 +148,8 @@ export function resumenDesdeOptimizada(
     productos: Object.fromEntries(lineas.map((l) => [id(l.q), l.product.name])),
   });
 
+  // El reparto no usa `combined` de la API: en los empates elige sin mirar los viajes. Se
+  // calcula aquí con las mismas cestas (ver repartirConMenosViajes).
   const cestas = r.baskets.map((b) => aCesta(b.chain.slug, b.total, b.lines, b.missing));
-  const porCadena = new Map<string, ApiLinea[]>();
-  for (const l of r.combined.lines) {
-    const slug = l.product.chain.slug;
-    porCadena.set(slug, [...(porCadena.get(slug) ?? []), l]);
-  }
-  const tiendas = [...porCadena].map(([cadena, lineas]) =>
-    aCesta(
-      cadena,
-      lineas.reduce((s, l) => s + l.subtotal, 0),
-      lineas,
-      [],
-    ),
-  );
-  return resumir(cestas, tiendas, productos, r.savings);
+  return resumir(cestas, productos);
 }

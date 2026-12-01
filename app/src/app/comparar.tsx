@@ -16,6 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { CompararWeb } from '@/components/web/comparar-web';
 import { textoFalta, textoRepartida, useCesta } from '@/data/cesta';
 import { nombreLista, type ProductoLista } from '@/data/datos-ejemplo';
+import { useCompletarFotos } from '@/data/estado-lista';
 import { useEscritorio } from '@/hooks/use-web';
 import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
 
@@ -25,6 +26,8 @@ const vistas = ['En una tienda', 'Repartida'] as const;
 export default function Comparar() {
   const cesta = useCesta();
   const escritorio = useEscritorio();
+  // Si se entra directo a Comparar sin pasar por Mi lista, también se buscan las fotos que falten.
+  useCompletarFotos(cesta.lista);
 
   if (cesta.lista.length === 0 || cesta.estado !== 'ok') {
     return (
