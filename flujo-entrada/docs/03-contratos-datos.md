@@ -212,7 +212,7 @@ si un crudo no valida responde `422` (el formato de texto sigue siendo el tolera
 La línea limpia tiene exactamente este formato:
 
 ```
-{pid} | {nombre} | {total}EUR total | {up}EUR/{unidad} | {size}{size_fmt} | {cat} | {url} | ref={ref}EUR/{ref_fmt} src={origen}
+{pid} | {nombre} | {total}EUR total | {up}EUR/{unidad} | {size}{size_fmt} | {cat} | {url} | ref={ref}EUR/{ref_fmt} src={origen}[ img={foto}]
 ```
 
 - `nombre`: `display_name` con espacios colapsados (`" ".join(...split())`).
@@ -221,6 +221,13 @@ La línea limpia tiene exactamente este formato:
 - `ref` / `ref_fmt` / `src`: valor original de la fuente y su procedencia, para
   trazabilidad y depuración. Se dejan al final para no romper un parseo posicional.
 - `cat`: **solo la primera categoría** (`categories[0].name`); el resto se pierde.
+- `img={foto}` (opcional, desde el 01/12/2026): URL de la foto del producto en la web de la
+  cadena, dentro del último campo para no mover ninguna columna (un lector que no la
+  conoce la ignora). Hoy la traen Mercadona (`thumbnail`), Consum (la primera de `media`;
+  `imageURL` da 404 en algunos productos) y bonÀrea (`image`, servida desde
+  `https://images.bonarea.com/<fichero>?width=300&height=300`). Las tres se pueden mostrar
+  desde otra web. Condis (exige su sesión) y Caprabo (por mirar) no la llevan aún. En el
+  JSON es el campo `image` de `NormalizedProduct` (`""` si no hay).
 - Cabecera del lote (añadida por `to_clean_txt`): `Items: N` y
   `Unitarios: U (fuente F, calculado C) | Incompletos: I`, seguidas de `---`.
 - Si un item falla: se emite `ERROR id=<id>: <mensaje>` y se sigue con el resto. Con el
@@ -487,6 +494,7 @@ classDiagram
     +str size_format
     +str category
     +str url
+    +str image
   }
   class CleanBatch {
     +str source

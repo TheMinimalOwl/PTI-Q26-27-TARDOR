@@ -170,6 +170,8 @@ class RawProduct(BaseModel):
     price_instructions: PriceInstructions = Field(default_factory=PriceInstructions)
     share_url: str = ""
     categories: list[Category] = Field(default_factory=list)
+    # Foto: `thumbnail` en Mercadona; los adaptadores de las demas cadenas la ponen aqui.
+    thumbnail: str | None = None
 
 
 class NormalizedProduct(BaseModel):
@@ -190,6 +192,7 @@ class NormalizedProduct(BaseModel):
     size_format: str = ""
     category: str = ""
     url: str = ""
+    image: str = ""                  # URL de la foto en la web de la cadena ("" si no hay)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -242,6 +245,14 @@ def _consum_price(price_data: dict) -> dict:
     return prices.get("OFFER_PRICE") or prices.get("PRICE") or {}
 
 
+def _consum_image(p: dict) -> str:
+    """Primera foto de `media` (300x300). `productData.imageURL` no sirve: sin el sufijo
+    `_001` da 404 en algunos productos (comprobado el 01/12/2026)."""
+    media = [m for m in p.get("media") or [] if isinstance(m, dict) and m.get("url")]
+    media.sort(key=lambda m: (m.get("type") != "P", m.get("order") or 0))
+    return media[0]["url"] if media else ""
+
+
 def from_consum(p: dict) -> dict:
     """Producto crudo de la API de Consum -> forma comun.
 
@@ -278,6 +289,7 @@ def from_consum(p: dict) -> dict:
         "price_instructions": pi,
         "share_url": pd.get("url", ""),
         "categories": [{"name": c.get("name", "")} for c in p.get("categories") or [] if isinstance(c, dict)],
+        "thumbnail": _consum_image(p),
     }
 
 
@@ -435,6 +447,9 @@ def from_bonarea(p: dict) -> dict:
         "price_instructions": pi,
         "share_url": p.get("urlFriendly", ""),
         "categories": [{"name": path[-1]}] if path else [],
+        # `image` trae nombres de fichero ("13_5179_1.png"); la web los sirve desde aqui.
+        "thumbnail": (f"https://images.bonarea.com/{images[0]}?width=300&height=300"
+                      if (images := [i for i in p.get("image") or [] if isinstance(i, str) and i]) else ""),
     }
 
 
@@ -517,6 +532,7 @@ def normalize_record(p: dict) -> dict:
         "size_format": pi.get("size_format", ""),
         "category": cats[0].get("name", "") if cats else "",
         "url": p.get("share_url", ""),
+        "image": str(p.get("thumbnail") or ""),
     }
 
 
@@ -574,6 +590,8 @@ def format_record(r: dict) -> str:
         f"{r['id']} | {r['name']} | {_fmt(r['total'])}EUR total | {up} | "
         f"{r['size']}{r['size_format']} | {r['category']} | {r['url']} | "
         f"ref={r['ref']}EUR/{r['ref_format']} src={r['unit_src']}"
+        # La foto va al final del ultimo campo: los lectores que no la conocen la ignoran.
+        + (f" img={r['image']}" if r.get("image") and " " not in r["image"] else "")
     )
 
 
