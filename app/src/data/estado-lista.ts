@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+
+import { api, esIdApi } from '@/api/cliente';
 import { crearAlmacen } from '@/data/almacen';
 import { listaSemana, type ProductoLista } from '@/data/datos-ejemplo';
 
@@ -62,6 +65,34 @@ export function cambiarCantidad(id: string, cantidad: number) {
       ? actual.filter((p) => p.id !== id)
       : actual.map((p) => (p.id === id ? { ...p, cantidad } : p)),
   );
+}
+
+/**
+ * Los productos de la API guardados antes de que hubiera fotos no la tienen: se pide su ficha
+ * una vez y se guarda (`''` si no tiene, para no volver a pedirla). Los de prueba no tienen.
+ */
+export function useCompletarFotos(productos: ProductoLista[]) {
+  const pendientes = productos
+    .filter((p) => p.foto === undefined && esIdApi(p.id))
+    .map((p) => p.id)
+    .join(',');
+  useEffect(() => {
+    if (!pendientes) return;
+    const control = new AbortController();
+    for (const id of pendientes.split(',')) {
+      api.producto(id, control.signal).then(
+        (detalle) => guardarFoto(id, detalle.image ?? ''),
+        () => {
+          // Sin red o producto borrado: se reintentará la próxima vez que se abra la lista.
+        },
+      );
+    }
+    return () => control.abort();
+  }, [pendientes]);
+}
+
+function guardarFoto(id: string, foto: string) {
+  lista.set((actual) => actual.map((p) => (p.id === id ? { ...p, foto } : p)));
 }
 
 export const estaEnLista = (productos: ProductoLista[], id: string) =>

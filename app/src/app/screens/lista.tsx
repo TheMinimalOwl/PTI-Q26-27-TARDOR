@@ -10,13 +10,14 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useCesta } from '@/data/cesta';
 import { listaVacia, nombreLista } from '@/data/datos-ejemplo';
-import { cambiarCantidad } from '@/data/estado-lista';
+import { cambiarCantidad, useCompletarFotos } from '@/data/estado-lista';
 import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
 
 /** E1 · Lista (con E3 lista vacía) */
 export default function Lista() {
   const cesta = useCesta();
   const productos = cesta.lista;
+  useCompletarFotos(productos);
   const vacia = productos.length === 0;
   // Repartida: cada producto donde es más barato. Mientras se calcula, con los precios guardados.
   const repartida = cesta.estado === 'ok' ? cesta.datos.repartida : null;

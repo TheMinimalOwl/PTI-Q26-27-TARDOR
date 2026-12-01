@@ -363,6 +363,8 @@ export type ProductoLista = {
   id: string;
   nombre: string;
   formato: string;
+  /** URL de la foto (API). `''` = se buscó y no tiene; sin definir = aún no se ha buscado. */
+  foto?: string;
   /** Precio y cadena más baratos cuando se añadió. */
   precio: number;
   cadena: SlugCadena;

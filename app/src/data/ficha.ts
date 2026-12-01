@@ -149,6 +149,7 @@ function fichaDeApi({ producto, historial, otrasCadenas }: ProductoApi): FichaPr
       id: String(producto.id),
       nombre: producto.name,
       formato,
+      foto: producto.image ?? '',
       precio: total ?? 0,
       cadena: producto.chain.slug,
     },

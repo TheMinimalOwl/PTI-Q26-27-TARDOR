@@ -14,17 +14,18 @@ import { formatoPrecio, nombreCadena, totalCadenas } from '@/utils/formato';
 type BaseProps = {
   formato: string;
   foto?: string;
+  tamanoFoto?: 64 | 80;
   nombre: string;
   info: ReactNode;
   derecha: ReactNode;
   onPress?: () => void;
 };
 
-function FilaBase({ formato, foto, nombre, info, derecha, onPress }: BaseProps) {
+function FilaBase({ formato, foto, tamanoFoto = 64, nombre, info, derecha, onPress }: BaseProps) {
   const theme = useTheme();
   const contenido = (
     <>
-      <FotoProducto formato={formato} foto={foto} tamano={64} />
+      <FotoProducto formato={formato} foto={foto} tamano={tamanoFoto} />
       <View style={styles.info}>
         <ThemedText type="cuerpo15Medio">{nombre}</ThemedText>
         {info}
@@ -88,8 +89,11 @@ export function FilaLista({
   onCambiarCantidad: (cantidad: number) => void;
 }) {
   return (
+    // Foto algo más grande que en Buscar: en la lista se reconoce el producto por el envase.
     <FilaBase
       formato={producto.formato}
+      foto={producto.foto || undefined}
+      tamanoFoto={80}
       nombre={producto.nombre}
       info={
         <View style={styles.donde}>
