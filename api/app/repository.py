@@ -116,28 +116,47 @@ def _pack_size(latest, unit: str):
     return func.coalesce(func.nullif(from_label, 0), from_prices)
 
 
-# Diccionari d'arrels en castellà de PostgreSQL (el de la configuració 'spanish').
-_STEMMER = literal_column("'spanish_stem'::regdictionary")
+def _forms(word: str) -> list[str]:
+    """La paraula en singular i en plural, amb les regles del castellà: «huevos» → «huevo»,
+    «limones» → «limon», «leche» → «leches». Abans es comparava l'arrel de PostgreSQL
+    ('spanish'), però l'arrel ajunta paraules diferents: «leche» i «lecho» fan «lech», i per
+    a «leche» sortia «Lecho vegetal mascotas» entre les primeres."""
+    forms = {word}
+    if word.endswith("es") and len(word) > 4:
+        forms.add(word[:-2])  # limones → limon, panes → pan
+    if word.endswith("s") and len(word) > 3:
+        forms.add(word[:-1])  # huevos → huevo, leches → leche
+    else:
+        forms |= {word + "s", word + "es"}
+    return sorted(forms)
 
 
-def _same_root(word: str):
-    """El nom té una paraula amb la mateixa arrel en castellà que `word` («huevos» troba
-    «Huevo L 12UD»; «leches», «Leche entera»), amb l'índex GIN de `name_tsv`. Arrel
-    exacta, no prefix: «leche» no troba «Lechuga»."""
-    return Product.name_tsv.op("@@")(func.plainto_tsquery("spanish", func.unaccent(word)))
+def _whole_word(word: str, at_start: bool = False, forms: list[str] | None = None):
+    """El nom té `word` (o el seu singular/plural, `_forms`, o les `forms` donades) com a
+    paraula sencera, sense distingir majúscules ni accents. Amb `at_start`, ha de ser la
+    primera paraula."""
+    forms = "|".join(_word_regex(f) for f in (forms or _forms(word)))
+    prefix = "^\\W*" if at_start else "\\m"
+    return func.unaccent(Product.name).regexp_match(func.unaccent(f"{prefix}({forms})\\M"), "i")
+
+
+def _whole_words(q: str):
+    """Totes les paraules de `q` surten senceres al nom (o en singular/plural)."""
+    return and_(*[_whole_word(w) for w in q.split()])
 
 
 def _name_conditions(q: str) -> list:
     """Cada paraula de `q` ha de sortir al nom (sense distingir majúscules ni accents): com a
-    tros de text, perquè la cerca va mentre s'escriu («lech» → «Leche»), o amb la mateixa
-    arrel (singular/plural: «huevos» → «Huevo»)."""
-    return [
-        or_(
-            func.unaccent(Product.name).ilike(func.unaccent(f"%{_escape_like(word)}%"), escape="\\"),
-            _same_root(word),
-        )
-        for word in q.split()
-    ]
+    tros de text, perquè la cerca va mentre s'escriu («lech» → «Leche»), o com a paraula
+    sencera en singular o plural («huevos» → «Huevo»). L'expressió regular només per a les
+    formes que no contenen la paraula (el singular de «huevos»): «leches» ja conté «leche»,
+    i recórrer tots els noms amb una regex costa uns 150 ms més per paraula."""
+    conditions = []
+    for word in q.split():
+        like = func.unaccent(Product.name).ilike(func.unaccent(f"%{_escape_like(word)}%"), escape="\\")
+        shorter = [f for f in _forms(word) if word not in f]
+        conditions.append(or_(like, _whole_word(word, forms=shorter)) if shorter else like)
+    return conditions
 
 
 def _word_regex(word: str) -> str:
@@ -150,23 +169,14 @@ def _relevance(q: str):
     """Rellevància del nom per a la cerca `q` (expressió SQL, menys és millor):
     0 = comença per la primera paraula i totes hi surten senceres («Leche entera» per a
     «leche»); 1 = totes hi surten com a paraula sencera («Natillas de leche»); 2 = la resta,
-    alguna només com a tros de paraula («Salsa lechera»). «Sencera» inclou la mateixa arrel
-    en castellà: per a «huevos», «Huevo L 12UD» és 0."""
+    alguna només com a tros de paraula («Salsa lechera», «Leche semidesnatada» per a
+    «leche desnatada»). «Sencera» inclou el singular i el plural: per a «huevos»,
+    «Huevo L 12UD» és 0."""
     words = q.split()
     if not words:
         return literal(2)
-    name = func.unaccent(Product.name)
-    whole = and_(*[
-        or_(name.regexp_match(func.unaccent(f"\\m{_word_regex(w)}\\M"), "i"), _same_root(w))
-        for w in words
-    ])
-    # Comença per la primera paraula, o per una amb la mateixa arrel («Huevo L» per a «huevos»).
-    first = func.lower(func.unaccent(func.substring(Product.name, r"^\W*(\w+)")))
-    starts = or_(
-        name.regexp_match(func.unaccent(f"^\\W*{_word_regex(words[0])}\\M"), "i"),
-        func.ts_lexize(_STEMMER, first) == func.ts_lexize(_STEMMER, func.lower(func.unaccent(words[0]))),
-    )
-    return case((and_(starts, whole), 0), (whole, 1), else_=2)
+    whole = _whole_words(q)
+    return case((and_(_whole_word(words[0], at_start=True), whole), 0), (whole, 1), else_=2)
 
 
 def _main_unit(session: Session, conditions: list, q: str) -> str | None:
@@ -329,12 +339,17 @@ def cheapest_per_chain(
 ) -> tuple[str | None, list[tuple[ProductSummary, int, Decimal]]]:
     """Per a un article de la llista, el producte amb què surt més barat a cada cadena.
 
-    Només compara productes de la unitat principal (`unit` o la de `_main_unit`).
+    Només compara productes de la unitat principal (`unit` o la de `_main_unit`), i a cada
+    cadena primer els que tenen totes les paraules senceres: per a «leche desnatada», la
+    «Leche desnatada paq. de 6» abans que la «Leche semidesnatada» (si no, no es tria cap
+    tros de paraula encara que sigui més barat).
     - Amb `amount` (p. ej. 3 l): paquets = amount ÷ mida del paquet (`_pack_size`), arrodonit
       cap amunt. Es tria el de menor cost = paquets × preu del paquet.
     - Sense `amount`: paquets = `quantity` i es tria el paquet més barat.
     A igualtat de cost, el de menor preu unitari. Els productes sense preu no compten.
-    Retorna la unitat i, per cadena, (producte, paquets, cost)."""
+    Retorna la unitat i, per cadena, (producte, paquets, cost, mida del paquet en la unitat o
+    None si no se sap): amb la mida l'app pot avisar si el paquet és molt més gran que el que
+    es demana (1 l de llet i a la cadena només hi ha el pack de 6 l)."""
     latest = _latest_price()
 
     conditions = _name_conditions(q) + [_in_catalog()]
@@ -346,28 +361,30 @@ def cheapest_per_chain(
     conditions.append(Product.unit == main_unit)
     conditions.append(latest.total > 0)
 
+    size = _pack_size(latest, main_unit)
     if amount is not None:
         # amount ÷ mida pot donar 3,003 en lloc de 3 (mides com 333 g, o la mida calculada
         # amb un preu unitari arrodonit): s'arrodoneix a 2 decimals abans del ceil.
-        size = _pack_size(latest, main_unit)
         conditions.append(size > 0)
         packs = func.ceil(func.round(literal(amount, Numeric) / size, 2))
     else:
         packs = literal(quantity)
     packs = cast(packs, Integer).label("packs")
     cost = (latest.total * packs).label("cost")
+    partial = case((_whole_words(q), 0), else_=1)
 
     rows = session.execute(
-        select(Product, latest, Store.code, packs, cost)
+        select(Product, latest, Store.code, packs, cost, func.round(size, 3).label("size"))
         .join(Product.chain)
         .join(latest, true())
         .join(Store, Store.id == latest.store_id)
         .where(and_(*conditions))
         .options(joinedload(Product.chain))
         .distinct(Product.chain_id)
-        .order_by(Product.chain_id, cost, latest.unit_price.asc().nulls_last(), Product.id)
+        .order_by(Product.chain_id, partial, cost, latest.unit_price.asc().nulls_last(), Product.id)
     ).all()
 
     return main_unit, [
-        (ProductSummary(**_summary(p, price, code)), n, c) for p, price, code, n, c in rows
+        (ProductSummary(**_summary(p, price, code)), n, c, mida if mida and mida > 0 else None)
+        for p, price, code, n, c, mida in rows
     ]

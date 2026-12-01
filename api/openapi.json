@@ -796,6 +796,18 @@
             "type": "integer",
             "title": "Packs"
           },
+          "pack_size": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Size",
+            "description": "Tamaño de un paquete en la unidad del producto (6 para un pack de 6 × 1 l). Con `amount` se compran `packs × pack_size`: si es mucho más que `amount`, en esa cadena solo hay un formato más grande."
+          },
           "product": {
             "$ref": "#/components/schemas/ProductSummary"
           },
