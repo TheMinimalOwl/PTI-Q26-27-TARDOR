@@ -4,14 +4,16 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pistaError } from '@/api/http';
-import { BotonCargarMas } from '@/components/boton-cargar-mas';
+import { CargarMas } from '@/components/cargar-mas';
 import { CampoBusqueda } from '@/components/campo-busqueda';
 import { Chip } from '@/components/chip';
 import { ControlSegmentado } from '@/components/control-segmentado';
+import { CuadriculaProductos } from '@/components/cuadricula-productos';
 import { EstadoVacio } from '@/components/estado-vacio';
 import { FilaCargando } from '@/components/fila-cargando';
 import { FilaCatalogo } from '@/components/fila-producto';
 import { Icono } from '@/components/icono';
+import { InterruptorVista } from '@/components/interruptor-vista';
 import { ThemedText } from '@/components/themed-text';
 import { VistaPreguntar } from '@/components/vista-preguntar';
 import { BuscarWeb } from '@/components/web/buscar-web';
@@ -19,6 +21,7 @@ import { Cadenas, MaxContentWidth, Spacing } from '@/constants/theme';
 import { MINIMO_LETRAS, textoRecuento, useBusqueda } from '@/data/busqueda';
 import { busqueda } from '@/data/datos-ejemplo';
 import { filtrosIniciales, setFiltros, useFiltros } from '@/data/estado-filtros';
+import { useVistaResultados } from '@/data/estado-vista';
 import { useMargenPestanas } from '@/hooks/use-margen-pestanas';
 import { useTheme } from '@/hooks/use-theme';
 import { useAltoMenuWeb, useEscritorio } from '@/hooks/use-web';
@@ -115,6 +118,7 @@ function BuscarMovil({ consulta, onCambiar }: Props) {
 function Resultados({ consulta }: { consulta: string }) {
   const resultado = useBusqueda(consulta);
   const { cadenas } = useFiltros();
+  const vista = useVistaResultados();
   const q = consulta.trim();
 
   if (q.length < MINIMO_LETRAS) {
@@ -166,13 +170,18 @@ function Resultados({ consulta }: { consulta: string }) {
 
   return (
     <>
-      <ThemedText type="pie" style={styles.recuento}>
-        {textoRecuento(productos.length, total, parecidos)}
-      </ThemedText>
-      {productos.map((p) => (
-        <FilaCatalogo key={p.id} producto={p} />
-      ))}
-      <BotonCargarMas mas={resultado.mas} />
+      <View style={styles.cabeceraResultados}>
+        <ThemedText type="pie" style={styles.recuento}>
+          {textoRecuento(productos.length, total, parecidos)}
+        </ThemedText>
+        <InterruptorVista otra="Lista" />
+      </View>
+      {vista === 'cuadricula' ? (
+        <CuadriculaProductos productos={productos} />
+      ) : (
+        productos.map((p) => <FilaCatalogo key={p.id} producto={p} />)
+      )}
+      <CargarMas mas={resultado.mas} />
     </>
   );
 }
@@ -185,5 +194,11 @@ const styles = StyleSheet.create({
   abrirFiltros: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chips: { gap: Spacing.two, alignItems: 'center' },
   contenido: { paddingHorizontal: Spacing.three, alignItems: 'center' },
-  recuento: { paddingTop: Spacing.two, paddingBottom: Spacing.one },
+  recuento: { flexShrink: 1, paddingTop: Spacing.two, paddingBottom: Spacing.one },
+  cabeceraResultados: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
 });

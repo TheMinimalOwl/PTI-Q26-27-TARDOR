@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { pistaError } from '@/api/http';
-import { BotonCargarMas } from '@/components/boton-cargar-mas';
+import { CargarMas } from '@/components/cargar-mas';
 import { Cadena } from '@/components/cadena';
 import { CampoBusqueda } from '@/components/campo-busqueda';
 import { Chip } from '@/components/chip';
+import { CuadriculaProductos } from '@/components/cuadricula-productos';
 import { EstadoVacio } from '@/components/estado-vacio';
 import { FotoProducto } from '@/components/foto-producto';
+import { InterruptorVista } from '@/components/interruptor-vista';
 import { OpcionSeleccionable } from '@/components/opcion-seleccionable';
 import { ThemedText } from '@/components/themed-text';
 import { PaginaWeb } from '@/components/web/pagina-web';
@@ -16,6 +18,7 @@ import { Cadenas, Spacing, type CadenaId } from '@/constants/theme';
 import { MINIMO_LETRAS, preciosPorCadenaDe, textoRecuento, useBusqueda } from '@/data/busqueda';
 import { busqueda, filtros, type ProductoCatalogo } from '@/data/datos-ejemplo';
 import { filtrosIniciales, setFiltros, useFiltros } from '@/data/estado-filtros';
+import { useVistaResultados } from '@/data/estado-vista';
 import { esCadenaConocida, formatoPrecio, nombreCadena, plural } from '@/utils/formato';
 
 const ANCHO_PRODUCTO = 296;
@@ -78,6 +81,8 @@ export function BuscarWeb({ consulta, onCambiar }: Props) {
             {resultado.estado === 'cargando' && consulta.trim().length >= MINIMO_LETRAS && (
               <ThemedText type="pie">{busqueda.cargando.texto}</ThemedText>
             )}
+            <View style={styles.separador} />
+            <InterruptorVista otra="Tabla" />
           </View>
           <Tabla consulta={consulta} resultado={resultado} />
         </View>
@@ -101,6 +106,7 @@ function Tabla({
   consulta: string;
   resultado: ReturnType<typeof useBusqueda>;
 }) {
+  const vista = useVistaResultados();
   if (consulta.trim().length < MINIMO_LETRAS) {
     return (
       <EstadoVacio titulo="Busca un producto" texto="Escribe al menos dos letras del nombre o la marca." />
@@ -125,6 +131,19 @@ function Tabla({
     );
   }
 
+  if (vista === 'cuadricula') {
+    return (
+      <View>
+        {resultado.estado === 'cargando' ? (
+          <CuadriculaProductos productos={[]} cargando />
+        ) : (
+          <CuadriculaProductos productos={resultado.datos.productos} />
+        )}
+        {resultado.estado === 'ok' && <CargarMas mas={resultado.mas} />}
+      </View>
+    );
+  }
+
   return (
     <View>
       <FilaTabla cabecera>
@@ -140,7 +159,7 @@ function Tabla({
       {resultado.estado === 'cargando'
         ? [0, 1, 2, 3].map((i) => <FilaCargando key={i} />)
         : resultado.datos.productos.map((p) => <FilaResultado key={p.id} producto={p} />)}
-      <BotonCargarMas mas={resultado.mas} />
+      <CargarMas mas={resultado.mas} />
     </View>
   );
 }
@@ -197,5 +216,6 @@ const styles = StyleSheet.create({
   etiqueta: { paddingTop: Spacing.three, paddingBottom: Spacing.one },
   resultados: { flex: 1, gap: Spacing.three },
   activos: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 36 },
+  separador: { flex: 1 },
   texto: { flex: 1, gap: 2 },
 });
