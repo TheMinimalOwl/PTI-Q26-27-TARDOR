@@ -390,3 +390,57 @@ def test_producto_fuera_de_catalogo_no_sale(client):
     with engine.connect() as conn:
         pid = conn.execute(text("SELECT id FROM products WHERE source_id = 'test-descatalogada'")).scalar()
     assert client.get(f"/products/{pid}").status_code == 200
+
+
+def test_singular_y_plural_por_la_raiz_en_espanol(client):
+    # Consum i Caprabo diuen «Huevo L»; Mercadona, «Huevos grandes L». Abans «huevos» (text
+    # literal) no trobava «Huevo». Ara es busca també per l'arrel en castellà («huev»), però
+    # sense prefixos: «leche» no ha de trobar «Lechuga».
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def item(pid, name, unit, total):
+        return NormalizedItem(
+            id=pid, name=name, category="Huevos", size="12", size_format="ud", unit=unit,
+            total=Decimal(total), unit_price=Decimal(total) / 12, unit_src="fuente", url="",
+        )
+
+    def limpiar():
+        # La BD de proves es reutilitza: aquests productes canviarien la cistella d'altres proves.
+        with engine.begin() as conn:
+            ids = "(SELECT id FROM products WHERE source_id IN ('test-huevo-l', 'test-lechuga'))"
+            conn.execute(text(f"DELETE FROM prices WHERE product_id IN {ids}"))
+            conn.execute(text("DELETE FROM products WHERE source_id IN ('test-huevo-l', 'test-lechuga')"))
+        cache.invalidate()
+
+    limpiar()
+    with SessionLocal() as session, session.begin():
+        upsert_batch(session, Batch(chain="carrefour", ts=datetime.now(timezone.utc), items=[
+            item("test-huevo-l", "Huevo L 12UD", "ud", "2.40"),
+            item("test-lechuga", "Lechuga iceberg", "ud", "0.90"),
+        ]))
+    cache.invalidate()
+    try:
+        _comprobar_raiz(client)
+    finally:
+        limpiar()
+
+
+def _comprobar_raiz(client):
+    page = client.get("/products/search", params={"q": "huevos", "chain": "carrefour"}).json()
+    assert "Huevo L 12UD" in [i["name"] for i in page["items"]]
+    assert page["items"][0]["name"] == "Huevo L 12UD"  # comença per la mateixa arrel: rellevància 0
+
+    leches = [i["name"] for i in client.get("/products/search", params={"q": "leches"}).json()["items"]]
+    assert "Leche entera pack 6 x 1 L" in leches
+    leche = [i["name"] for i in client.get("/products/search", params={"q": "leche"}).json()["items"]]
+    assert "Lechuga iceberg" not in leche
+    # mentre s'escriu, el tros de paraula continua trobant: «lech» → «Leche…»
+    assert client.get("/products/search", params={"q": "lech"}).json()["total"] > 0
+
+    res = _optimize(client, [{"q": "huevos", "amount": 12, "unit": "ud"}], chains=["carrefour"])
+    assert res["baskets"][0]["lines"][0]["product"]["name"] in ("Huevo L 12UD", "Huevos frescos L 12 unidades")

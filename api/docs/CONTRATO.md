@@ -59,6 +59,7 @@ erDiagram
     string category
     text url
     text image_url "foto en la web de la cadena; '' si no hay"
+    tsvector name_tsv "nombre analizado en español (calculada)"
     string size
     string size_format
     string unit "kg, l, ud, m, lavado"
@@ -101,7 +102,7 @@ Contrato completo: [`api/openapi.json`](../openapi.json) (generado desde el cód
 |---|---|
 | `GET /health` | Estado de BD y Redis |
 | `GET /chains` | Cadenas disponibles |
-| `GET /products/search?q=&chain=&unit=&limit=&offset=` | Productos cuyo nombre contiene todas las palabras de `q` (sin distinguir mayúsculas ni acentos), ordenados por **precio unitario** ascendente. Primero los de la unidad principal (`unit` de la respuesta: la pedida o, si no, la más frecuente) y después el resto, porque €/l y €/ud no se comparan |
+| `GET /products/search?q=&chain=&unit=&limit=&offset=` | Productos cuyo nombre contiene todas las palabras de `q` (sin distinguir mayúsculas ni acentos), como trozo de texto o con la misma raíz en español (`huevos` encuentra «Huevo L»; `leche` no encuentra «Lechuga»; columna `products.name_tsv` con índice GIN), ordenados por **precio unitario** ascendente. Primero los de la unidad principal (`unit` de la respuesta: la pedida o, si no, la más frecuente) y después el resto, porque €/l y €/ud no se comparan |
 | `GET /products/{id}` | Detalle del producto con su precio actual |
 | `GET /products/{id}/prices?from=&to=` | Historial de precios (para la gráfica de tendencias) |
 | `POST /shopping-list/optimize` | **Lista de la compra optimizada:** cuánto cuesta la lista entera en cada cadena y cuánto comprando cada artículo donde es más barato (ver abajo) |
