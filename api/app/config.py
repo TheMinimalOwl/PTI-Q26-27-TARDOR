@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     embed_batch_size: int = 256  # textos per petició (el servei n'accepta 256 com a màxim)
     embed_timeout: float = 60    # segons per petició (el model va en CPU)
 
+    # Un producte surt a les cerques, a la llista i a la cerca semàntica només si té algun
+    # preu dels últims `catalog_days` dies; si no, ja no és al catàleg de la cadena (o la
+    # botiga ha canviat). Marge per si falla una passada nocturna. 0 = sense filtre.
+    catalog_days: int = 7
+
     # Crea les extensions i les taules en arrencar si no existeixen.
     auto_create_schema: bool = True
 

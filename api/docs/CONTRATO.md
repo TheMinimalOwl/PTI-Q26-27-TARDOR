@@ -126,6 +126,12 @@ Ejemplo de `GET /products/search?q=aceite&limit=1`:
 `image` es la foto del producto en la web de la cadena (`null` si no la tenemos), de las
 cinco cadenas. La app la enlaza tal cual.
 
+**Solo el catálogo vigente:** la búsqueda, la lista optimizada y la búsqueda semántica solo
+devuelven productos con algún precio de los últimos `CATALOG_DAYS` días (7 por defecto; 0 =
+sin filtro). Lo que una cadena ha dejado de vender deja de salir, pero no se borra: el
+historial se conserva, `GET /products/{id}` sigue respondiendo y, si vuelve al catálogo,
+vuelve a salir.
+
 Las respuestas de búsqueda y detalle llevan la cabecera `X-Cache: HIT|MISS`.
 
 ### Lista optimizada

@@ -346,6 +346,47 @@ def test_foto_se_guarda_y_no_se_borra_con_un_lote_sin_foto(client):
         cache.invalidate()
         return client.get("/products/search", params={"q": "galletas con foto"}).json()["items"][0]
 
+    # La BD de proves es reutilitza entre execucions: es comença sense aquest producte.
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM prices WHERE product_id IN "
+                          "(SELECT id FROM products WHERE source_id = 'test-foto')"))
+        conn.execute(text("DELETE FROM products WHERE source_id = 'test-foto'"))
+
     assert lote("")["image"] is None
     assert lote("https://img/galletas.jpg")["image"] == "https://img/galletas.jpg"
     assert lote("")["image"] == "https://img/galletas.jpg"  # un lot sense foto no l'esborra
+
+
+def test_producto_fuera_de_catalogo_no_sale(client):
+    # Sense cap preu dels últims 7 dies (CATALOG_DAYS) ja no és al catàleg de la cadena: no
+    # surt a la cerca ni a la llista, però la fitxa per id continua accessible.
+    from datetime import datetime, timedelta, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def lote(pid, name, dias):
+        item = NormalizedItem(
+            id=pid, name=name, category="Galletas", size="1", size_format="kg", unit="kg",
+            total=Decimal("1"), unit_price=Decimal("1"), unit_src="fuente", url="",
+        )
+        ts = datetime.now(timezone.utc) - timedelta(days=dias)
+        with SessionLocal() as session, session.begin():
+            upsert_batch(session, Batch(chain="mercadona", ts=ts, items=[item]))
+
+    lote("test-descatalogada", "Galleta descatalogada", 20)
+    lote("test-vigente", "Galleta vigente", 3)
+    cache.invalidate()
+
+    names = [i["name"] for i in client.get("/products/search", params={"q": "galleta"}).json()["items"]]
+    assert "Galleta vigente" in names and "Galleta descatalogada" not in names
+
+    res = _optimize(client, [{"q": "galleta descatalogada"}], chains=["mercadona"])
+    assert res["combined"]["missing"] == ["galleta descatalogada"]
+
+    from app.db import engine
+    with engine.connect() as conn:
+        pid = conn.execute(text("SELECT id FROM products WHERE source_id = 'test-descatalogada'")).scalar()
+    assert client.get(f"/products/{pid}").status_code == 200
