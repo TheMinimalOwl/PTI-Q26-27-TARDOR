@@ -123,7 +123,7 @@ export function ProductoWeb(props: PropsFicha) {
               <Celda ancho={420}>
                 {mejor ? (
                   <ThemedText type="pie" themeColor="onTint">
-                    Más barato
+                    {ficha.mejor?.nota}
                   </ThemedText>
                 ) : disponible && fila.oferta ? (
                   <View style={[styles.oferta, { backgroundColor: theme.tint }]}>
@@ -166,13 +166,19 @@ export function ProductoWeb(props: PropsFicha) {
             />
           </View>
           <ThemedText type="pie">{ficha.subtituloEvolucion}</ThemedText>
-          <GraficaPrecio
-            valores={serie.valores}
-            guias={serie.guias}
-            eje={serie.eje}
-            maximo={serie.maximo}
-            alto={260}
-          />
+          {serie.estable ? (
+            <ThemedText type="cuerpo15" style={styles.estable}>
+              {`Precio estable: ${formatoPrecio(serie.maximo.precio)} desde el ${serie.desde}.`}
+            </ThemedText>
+          ) : (
+            <GraficaPrecio
+              valores={serie.valores}
+              guias={serie.guias}
+              eje={serie.eje}
+              maximo={serie.maximo}
+              alto={260}
+            />
+          )}
         </View>
       )}
     </PaginaWeb>
@@ -203,5 +209,6 @@ const styles = StyleSheet.create({
   },
   oferta: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   nota: { paddingTop: Spacing.two },
+  estable: { paddingTop: Spacing.three },
   subrayado: { textDecorationLine: 'underline' },
 });

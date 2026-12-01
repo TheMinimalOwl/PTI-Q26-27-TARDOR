@@ -54,7 +54,14 @@ export type SerieGrafica = {
   minimo: number;
   media: number;
   guias: number[];
+  /** El precio no ha cambiado en todo el periodo: mejor decirlo que dibujar una línea plana. */
+  estable: boolean;
+  /** Fecha del primer precio del periodo («20 oct 2026»). */
+  desde: string;
 };
+
+/** Días entre dos fechas YYYY-MM-DD. */
+const diasEntre = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
 
 /**
  * Historial de la API (del más antiguo al más reciente) → datos de GraficaPrecio. Usa el precio
@@ -72,20 +79,27 @@ export function serieDesdeHistorial(puntos: ApiPrecio[], desde?: string): SerieG
   const max = valores[iMax];
   const min = Math.min(...valores);
   const mitad = validos[Math.floor((validos.length - 1) / 2)];
-  // Guías en euros enteros por encima y por debajo de la línea.
-  const guias = [...new Set([Math.ceil(max), Math.floor(min)])].filter((g) => g > 0);
+  // Guías en el máximo y el mínimo del periodo (con un precio estable, solo una).
+  const estable = max - min < 0.005;
+  const guias = estable ? [max] : [max, min];
+
+  // Menos de tres meses: con día («20 nov»); si no, con mes y año. Sin etiquetas repetidas.
+  const primero = validos[0].observed_on;
+  const ultimo = validos[validos.length - 1].observed_on;
+  const corto = diasEntre(primero, ultimo) < 90;
+  const etiqueta = (iso: string) =>
+    corto ? fechaCorta(iso).split(' ').slice(0, 2).join(' ') : fechaCorta(iso, false);
+  const [ini, mid, fin] = [etiqueta(primero), etiqueta(mitad.observed_on), etiqueta(ultimo)];
 
   return {
     valores,
-    eje: [
-      fechaCorta(validos[0].observed_on, false),
-      fechaCorta(mitad.observed_on, false),
-      fechaCorta(validos[validos.length - 1].observed_on, false),
-    ],
-    maximo: { precio: max, mes: fechaCorta(validos[iMax].observed_on, false) },
+    eje: [ini, mid === ini || mid === fin ? '' : mid, fin === ini ? '' : fin],
+    maximo: { precio: max, mes: etiqueta(validos[iMax].observed_on) },
     minimo: min,
     media: valores.reduce((a, b) => a + b, 0) / valores.length,
-    guias: guias.length ? guias : [Math.round(max)],
+    guias,
+    estable,
+    desde: fechaCorta(primero),
   };
 }
 
