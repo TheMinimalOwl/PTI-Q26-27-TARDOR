@@ -57,7 +57,7 @@ export function CompararWeb({ resumen, lista }: Props) {
           return (
             <FilaTabla key={p.id}>
               <Celda>
-                <FotoProducto formato={p.formato} tamano={48} />
+                <FotoProducto formato={p.formato} foto={p.foto} tamano={80} />
                 <View style={styles.texto}>
                   <ThemedText type="cuerpo15Medio">{p.nombre}</ThemedText>
                   <ThemedText type="pie">
