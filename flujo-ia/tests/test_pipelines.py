@@ -144,3 +144,36 @@ def test_equivalencia_sin_candidato_devuelve_none(retriever):
     res = equivalencia(retriever, None, origen, chain_destino="cadena-inexistente")
     assert res.candidatos == []
     assert res.pid_elegido is None
+
+
+class StoreComoLaApi(VectorStore):
+    """Como ApiStore: pide `max(k * 4, 20)` a la API y la API solo filtra por cadena si se
+    lo pasan en `filters`; `where` se aplica despues, sobre lo que ha llegado."""
+
+    def search(self, query, k=5, where=None, exclude_ids=None, filters=None):
+        pedidos = max(k * 4, 20)
+        en_api = filters.matches if filters is not None else None
+        llegan = super().search(query, k=pedidos, where=en_api, exclude_ids=exclude_ids)
+        return [h for h in llegan if where is None or where(h.doc)][:k]
+
+
+@pytest.mark.parametrize("con_llm", [False, True])
+def test_equivalencia_pide_la_cadena_destino_a_la_api(con_llm):
+    # 40 leches de Mercadona (mas de las 32 que se piden) mas parecidas al origen que la unica
+    # de Consum: si el filtro de cadena no va en la peticion, la API devuelve solo Mercadona y
+    # no queda candidato.
+    docs, vectores = [], []
+    for i in range(40):
+        # "mercadona" en el nombre: el embedder falso acerca el origen a las de Mercadona.
+        docs.append({"id": f"m{i}", "name": f"Leche desnatada mercadona {i}", "chain": "mercadona", "unit": "l"})
+        vectores.append([0.0, 1.0, 1.0])
+    docs.append({"id": "c1", "name": "Leche Desnatada Brik", "chain": "consum", "unit": "l"})
+    vectores.append([0.0, 1.0, 0.0])
+    store = StoreComoLaApi(dim=3)
+    store.add(np.array(vectores, dtype=np.float32), docs)
+    retriever = Retriever(FakeEmbedder(), store)
+    llm = FakeLLM('{"pid": "c1", "confianza": 0.9, "motivo": "misma leche"}') if con_llm else None
+
+    res = equivalencia(retriever, llm, docs[0], chain_destino="consum")
+    assert [h.doc["id"] for h in res.candidatos] == ["c1"]
+    assert res.pid_elegido == "c1"

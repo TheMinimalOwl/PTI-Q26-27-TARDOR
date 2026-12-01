@@ -226,7 +226,11 @@ def cadena_equivalencia(
         vector = state.get("vector")
         if vector is None:
             vector = retriever.embedder.encode_one(state["embed_text"], is_query=True)
-        hits = retriever.store.search(vector, k=k, where=filtros.matches)
+        # `filters` ademas de `where`: con RAG_STORE=api el filtro tiene que ir en la peticion a
+        # la API. Solo con `where` se pedian los 32 mas parecidos de todas las cadenas y luego
+        # se filtraba: para una leche de Mercadona eran las 32 de Mercadona y no quedaba
+        # ningun candidato en la cadena destino ("No se han proporcionado candidatos").
+        hits = retriever.store.search(vector, k=k, where=filtros.matches, filters=filtros)
         return {**state, "context": format_context(hits), "hits": hits}
 
     def render(state: dict) -> dict:
@@ -289,7 +293,7 @@ def cadena_qa(
             hits = retriever.search(state["question"], k=k, filters=filters)
         else:
             hits = retriever.store.search(
-                vector, k=k, where=filters.matches if filters else None
+                vector, k=k, where=filters.matches if filters else None, filters=filters
             )
         return {**state, "context": format_context(hits), "hits": hits}
 

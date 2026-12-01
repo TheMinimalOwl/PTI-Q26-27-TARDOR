@@ -118,7 +118,7 @@ def eval_equivalencia(
         if origen is None or vector is None:
             continue
         filtros = Filters(chain=caso["chain_destino"])
-        hits = retriever.store.search(vector, k=max(ks), where=filtros.matches)
+        hits = retriever.store.search(vector, k=max(ks), where=filtros.matches, filters=filtros)
         recovered = [h.doc.get("id") for h in hits]
         fila = {"pid_origen": caso["pid_origen"], "pid_destino": destino, "recovered": recovered}
         for k in ks:

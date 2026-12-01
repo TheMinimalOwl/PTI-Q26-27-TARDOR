@@ -130,7 +130,7 @@ def equivalencia(
         )
         if vector is None:
             vector = retriever.embedder.encode_one(origen.embed_text, is_query=True)
-        hits = retriever.store.search(vector, k=k, where=filtros.matches)
+        hits = retriever.store.search(vector, k=k, where=filtros.matches, filters=filtros)
         res = EquivalenciaResult(origen=src, candidatos=hits)
         if hits:
             res.pid_elegido = hits[0].doc.get("id")
@@ -193,7 +193,7 @@ def qa(
             hits = retriever.search(question, k=k, filters=filters)
         else:
             hits = retriever.store.search(
-                vector, k=k, where=filters.matches if filters else None
+                vector, k=k, where=filters.matches if filters else None, filters=filters
             )
         return QAResult(question=question, hits=hits)
 
@@ -205,7 +205,7 @@ def qa(
             hits = retriever.search(question, k=k, filters=filters)
         else:
             hits = retriever.store.search(
-                vector, k=k, where=filters.matches if filters else None
+                vector, k=k, where=filters.matches if filters else None, filters=filters
             )
         return QAResult(question=question, hits=hits, error=str(e))
     return QAResult(
