@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { aProductoCatalogo } from '@/api/adaptadores';
 import { api, type ApiProductoResumen } from '@/api/cliente';
 import { usePeticion, type EstadoPeticion } from '@/api/use-peticion';
-import { busqueda, detallesProducto, filtros, type ProductoCatalogo } from '@/data/datos-ejemplo';
+import { filtros, type ProductoCatalogo } from '@/data/datos-ejemplo';
 import { useFiltros } from '@/data/estado-filtros';
-import { useModoApi } from '@/data/fuente-datos';
 import { esCadenaConocida, plural } from '@/utils/formato';
 
 export const MINIMO_LETRAS = 2;
@@ -13,8 +12,6 @@ export const MINIMO_LETRAS = 2;
 const POR_PAGINA = 50;
 /** Espera tras la última tecla antes de preguntar a la API. */
 const ESPERA_API_MS = 350;
-/** En modo prueba se simula la consulta para ver el estado de carga (B5). */
-const ESPERA_PRUEBA_MS = 600;
 
 export type ResultadoBusqueda = {
   productos: ProductoCatalogo[];
@@ -45,18 +42,6 @@ type Paginas = {
   error: string | null;
 };
 
-const normalizar = (texto: string) =>
-  texto
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
-
-const esperar = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((resolver) => {
-    const t = setTimeout(resolver, ms);
-    signal.addEventListener('abort', () => clearTimeout(t));
-  });
-
 const aCatalogo = (items: ApiProductoResumen[]) =>
   items.map(aProductoCatalogo).filter((p) => p !== null);
 
@@ -76,25 +61,10 @@ async function buscarEnApi(q: string, signal: AbortSignal): Promise<ResultadoBus
   return { productos, total: productos.length, parecidos: true, recibidos: parecidos.items.length };
 }
 
-/** Coinciden todas las palabras escritas, sin tildes ni mayúsculas. */
-async function buscarEnPrueba(q: string, signal: AbortSignal): Promise<ResultadoBusqueda> {
-  await esperar(ESPERA_PRUEBA_MS, signal);
-  const palabras = normalizar(q).split(/\s+/).filter(Boolean);
-  const productos = busqueda.resultados.filter((p) =>
-    palabras.every((w) => normalizar(p.nombre).includes(w)),
-  );
-  return { productos, total: productos.length, parecidos: false, recibidos: productos.length };
-}
-
-/** «3,97 €/l» → 3.97 para ordenar los datos de prueba. */
-const valorUnidad = (p: ProductoCatalogo) =>
-  Number(p.precioUnidad.split(' ')[0]?.replace(',', '.')) || Infinity;
-
-function ordenar(productos: ProductoCatalogo[], orden: string, modoApi: boolean) {
-  const [porUnidad, porPrecio, porBajada] = filtros.ordenes;
+function ordenar(productos: ProductoCatalogo[], orden: string) {
+  const [, porPrecio, porBajada] = filtros.ordenes;
   const copia = [...productos];
-  // La API ya ordena por precio unitario, primero la unidad más frecuente (€/l y €/kg no se comparan).
-  if (orden === porUnidad && !modoApi) copia.sort((a, b) => valorUnidad(a) - valorUnidad(b));
+  // «Precio por litro o kilo» es el orden de la API (primero la unidad principal y por relevancia).
   if (orden === porPrecio) copia.sort((a, b) => a.precio - b.precio);
   if (orden === porBajada) copia.sort((a, b) => (b.bajada ?? 0) - (a.bajada ?? 0));
   return copia;
@@ -108,15 +78,13 @@ function ordenar(productos: ProductoCatalogo[], orden: string, modoApi: boolean)
 export function useBusqueda(
   consulta: string,
 ): EstadoPeticion<ResultadoBusqueda> & { mas: MasResultados } {
-  const modoApi = useModoApi();
   const { orden, cadenas } = useFiltros();
   const q = consulta.trim();
 
-  const peticion = usePeticion(
-    (signal) => (modoApi ? buscarEnApi(q, signal) : buscarEnPrueba(q, signal)),
-    [q, modoApi],
-    { activa: q.length >= MINIMO_LETRAS, espera: modoApi ? ESPERA_API_MS : 0 },
-  );
+  const peticion = usePeticion((signal) => buscarEnApi(q, signal), [q], {
+    activa: q.length >= MINIMO_LETRAS,
+    espera: ESPERA_API_MS,
+  });
 
   const [paginas, setPaginas] = useState<Paginas | null>(null);
   const control = useRef<AbortController | null>(null);
@@ -127,7 +95,7 @@ export function useBusqueda(
   const extra = base && paginas?.q === q ? paginas : null;
   const recibidos = (base?.recibidos ?? 0) + (extra?.recibidos ?? 0);
   const mas: MasResultados = {
-    hay: modoApi && !!base && !base.parecidos && !extra?.fin && recibidos < base.total,
+    hay: !!base && !base.parecidos && !extra?.fin && recibidos < base.total,
     cargando: extra?.cargando ?? false,
     error: extra?.error ?? null,
     cargar: () => {
@@ -167,18 +135,15 @@ export function useBusqueda(
   const visibles = todos.filter((p) => !esCadenaConocida(p.cadena) || cadenas.includes(p.cadena));
   return {
     ...peticion,
-    datos: { ...peticion.datos, productos: ordenar(visibles, orden, modoApi) },
+    datos: { ...peticion.datos, productos: ordenar(visibles, orden) },
     mas,
   };
 }
 
 /** Precio en cada cadena que se conoce de un resultado (la tabla de W2 tiene una columna por cadena). */
 export function preciosPorCadenaDe(p: ProductoCatalogo): Record<string, number> {
-  const detalle = detallesProducto[p.id];
-  if (!detalle) return { [p.cadena]: p.precio };
-  return Object.fromEntries(
-    detalle.precios.flatMap((f) => (f.precio === undefined ? [] : [[f.cadena, f.precio]])),
-  );
+  // Cada producto de la API es de una sola cadena (aún no se agrupa el mismo entre cadenas).
+  return { [p.cadena]: p.precio };
 }
 
 /** «23 productos», «50 de 120 productos» o «Sin coincidencias exactas: 8 productos parecidos». */

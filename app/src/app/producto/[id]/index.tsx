@@ -29,7 +29,7 @@ import { formatoPrecio } from '@/utils/formato';
 export default function DetalleProducto() {
   const { id, error } = useLocalSearchParams<{ id: string; error?: string }>();
   const ficha = useFicha(id);
-  // C3: ejemplo de cadena caída (solo datos de prueba); «Reintentar» la recupera.
+  // C3: ejemplo de cadena caída, para probar el diseño con `?error=condis`; «Reintentar» la recupera.
   const [caida, setCaida] = useState(error === errorPrecios.cadena ? error : null);
   const escritorio = useEscritorio();
 

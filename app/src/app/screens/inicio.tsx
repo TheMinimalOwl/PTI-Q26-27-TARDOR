@@ -2,16 +2,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CabeceraSeccion } from '@/components/cabecera-seccion';
 import { CampoBusqueda } from '@/components/campo-busqueda';
 import { ContenedorPestana } from '@/components/contenedor-pestana';
-import { FilaCatalogo } from '@/components/fila-producto';
 import { Icono } from '@/components/icono';
 import { ResumenLista } from '@/components/resumen-lista';
 import { ThemedText } from '@/components/themed-text';
 import { InicioWeb } from '@/components/web/inicio-web';
 import { Spacing } from '@/constants/theme';
-import { bajadasSemana, inicio } from '@/data/datos-ejemplo';
+import { inicio } from '@/data/datos-ejemplo';
 import { useTheme } from '@/hooks/use-theme';
 import { useEscritorio } from '@/hooks/use-web';
 
@@ -55,16 +53,6 @@ function InicioMovil() {
       </Pressable>
 
       <ResumenLista />
-
-      {/* La API aún no calcula bajadas: esta sección sale siempre de los datos de prueba. */}
-      <CabeceraSeccion
-        titulo="Han bajado esta semana"
-        enlace="Ver todo"
-        onPressEnlace={abrirBusqueda}
-      />
-      {bajadasSemana.map((producto) => (
-        <FilaCatalogo key={producto.id} producto={producto} />
-      ))}
     </ContenedorPestana>
   );
 }

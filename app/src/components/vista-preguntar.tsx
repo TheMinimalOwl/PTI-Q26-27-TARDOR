@@ -19,12 +19,10 @@ import { Icono } from '@/components/icono';
 import { ThemedText } from '@/components/themed-text';
 import { Celda, FilaTabla, TituloColumna } from '@/components/web/tabla';
 import { Fonts, SinContornoWeb, MaxContentWidth, Radius, Spacing, Web } from '@/constants/theme';
-import { resumenDePrueba, textoRepartida } from '@/data/cesta';
 import { preguntar } from '@/data/datos-ejemplo';
-import { useLista } from '@/data/estado-lista';
 import { usePreguntar, type Mensaje } from '@/data/preguntar';
 import { useTheme } from '@/hooks/use-theme';
-import { formatoPrecio, formatoPrecioUnidad, nombreCadena } from '@/utils/formato';
+import { formatoPrecio, formatoPrecioUnidad } from '@/utils/formato';
 
 type Props = {
   /** D2 forzado (`?sinConexion=1`): sin conversación, solo el aviso y la pista. */
@@ -38,7 +36,7 @@ type Props = {
 /** D1 · Preguntar. Las respuestas no van en burbuja: son texto y filas normales. */
 export function VistaPreguntar({ sinConexion: forzar = false, margenInferior = 0, escritorio }: Props) {
   const conversacion = usePreguntar(forzar);
-  const { mensajes, sinConexion, conEjemplo } = conversacion;
+  const { mensajes, sinConexion } = conversacion;
 
   const contenido = (
     <>
@@ -62,8 +60,7 @@ export function VistaPreguntar({ sinConexion: forzar = false, margenInferior = 0
         </>
       ) : (
         <>
-          {conEjemplo && <Ejemplo escritorio={escritorio} />}
-          {!conEjemplo && mensajes.length === 0 && <Pista />}
+          {mensajes.length === 0 && <Pista />}
           {mensajes.map((m) => (
             <View key={m.id} style={styles.intercambio}>
               <Burbuja texto={m.pregunta} />
@@ -126,89 +123,6 @@ function Burbuja({ texto }: { texto: string }) {
   return (
     <View style={[styles.burbuja, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="cuerpo15">{texto}</ThemedText>
-    </View>
-  );
-}
-
-function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="link" hitSlop={12} onPress={onPress}>
-      <ThemedText type="pieMedio" themeColor="link" style={styles.subrayado}>
-        {texto}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
-/** Conversación de ejemplo de Figma (datos de prueba), calculada con la lista actual. */
-function Ejemplo({ escritorio }: { escritorio?: boolean }) {
-  const lista = useLista();
-  const resumen = resumenDePrueba(lista);
-  const mejores = resumen.completas.slice(0, 3);
-  if (mejores.length === 0) return null;
-
-  return (
-    <View style={styles.intercambio}>
-      <Burbuja texto={preguntar.pregunta} />
-      <View style={styles.respuesta}>
-        <ThemedText type="cuerpo">
-          {`Con los precios de hoy, tus ${resumen.productos} productos salen más baratos todos juntos en ${nombreCadena(mejores[0].cadena)}.`}
-        </ThemedText>
-        {escritorio ? (
-          <View>
-            <FilaTabla cabecera>
-              <Celda cabecera>
-                <TituloColumna>Cadena</TituloColumna>
-              </Celda>
-              <Celda cabecera derecha ancho={140}>
-                <TituloColumna>Productos</TituloColumna>
-              </Celda>
-              <Celda cabecera derecha ancho={140}>
-                <TituloColumna>Total</TituloColumna>
-              </Celda>
-            </FilaTabla>
-            {mejores.map((c, i) => (
-              <FilaTabla key={c.cadena} mejor={i === 0}>
-                <Celda>
-                  <Cadena id={c.cadena} />
-                </Celda>
-                <Celda derecha ancho={140}>
-                  <ThemedText type="pie" themeColor={i === 0 ? 'onTint' : 'textSecondary'}>
-                    {`${c.tiene} de ${resumen.productos}`}
-                  </ThemedText>
-                </Celda>
-                <Celda derecha ancho={140}>
-                  <ThemedText type="precio15" themeColor={i === 0 ? 'onTint' : 'text'}>
-                    {formatoPrecio(c.total)}
-                  </ThemedText>
-                </Celda>
-              </FilaTabla>
-            ))}
-          </View>
-        ) : (
-          <View>
-            {mejores.map((c, i) => (
-              <FilaPrecio
-                key={c.cadena}
-                cadena={c.cadena}
-                mejor={i === 0}
-                detalle={`${c.tiene} de ${resumen.productos} productos`}
-                valor={formatoPrecio(c.total)}
-                nota={i === 0 ? 'Más barato' : `+${formatoPrecio(c.diferencia)}`}
-              />
-            ))}
-          </View>
-        )}
-        <ThemedText type="cuerpo">{`${textoRepartida(resumen)}.`}</ThemedText>
-        <View style={styles.enlaces}>
-          {!escritorio && <Enlace texto="Ver reparto" onPress={() => router.push('/ruta')} />}
-          <Enlace
-            texto={escritorio ? 'Abrir comparación de la cesta' : 'Abrir comparación'}
-            onPress={() => router.push('/comparar')}
-          />
-        </View>
-        <ThemedText type="nota">{preguntar.fuente}</ThemedText>
-      </View>
     </View>
   );
 }

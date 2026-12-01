@@ -44,6 +44,11 @@ export default function Avisos() {
 
         <View>
           <EtiquetaSeccion texto="Avisar cuando baje de" />
+          {avisos.productos.length === 0 && (
+            <ThemedText type="pie" style={styles.vacio}>
+              Todavía no tienes avisos de bajada.
+            </ThemedText>
+          )}
           {avisos.productos.map((a) => (
             <CeldaAjuste
               key={a.id}
@@ -80,6 +85,11 @@ export default function Avisos() {
       <View>
         <CabeceraSeccion titulo="Avisar cuando baje de" />
         <GrupoAjustes>
+          {avisos.productos.length === 0 && (
+            <ThemedText type="pie" style={styles.vacio}>
+              Todavía no tienes avisos de bajada.
+            </ThemedText>
+          )}
           {avisos.productos.map((a) => (
             <CeldaAjuste
               key={a.id}
@@ -107,6 +117,7 @@ export default function Avisos() {
 }
 
 const styles = StyleSheet.create({
+  vacio: { paddingVertical: Spacing.twelve },
   espacio: { flex: 1 },
   avisoM3: { gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.surface },
   cabeceraAviso: { flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve },

@@ -8,31 +8,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { apariencia, avisos, cuenta } from '@/data/datos-ejemplo';
 import { useTema } from '@/data/estado-apariencia';
-import { setFuenteDatos, useModoApi } from '@/data/fuente-datos';
 import { useTheme } from '@/hooks/use-theme';
 import { enumerar, nombreCadena } from '@/utils/formato';
 
 const abrirAvisos = () => router.push('/avisos');
 const abrirApariencia = () => router.push('/apariencia');
 const cerrarSesion = () => router.replace('/bienvenida');
-
-/** Qué usa las APIs: lo que aún no tienen (bajadas de la semana, avisos) sigue con datos de prueba. */
-const notaApi =
-  'Buscar, la ficha, la lista, Comparar y Ruta usan la API de precios; Preguntar, el asistente. Las bajadas de la semana y los avisos siguen con datos de prueba.';
-
-function CeldaFuenteDatos({ enGrupo }: { enGrupo?: boolean }) {
-  const modoApi = useModoApi();
-  return (
-    <CeldaAjuste
-      enGrupo={enGrupo}
-      icono="nube"
-      etiqueta="Precios reales (API)"
-      subtitulo={enGrupo ? undefined : modoApi ? 'Conectado a la API' : 'Datos de prueba'}
-      activado={modoApi}
-      onCambiar={(v) => setFuenteDatos(v ? 'api' : 'prueba')}
-    />
-  );
-}
 
 /** Versión Material 3: tarjeta de perfil y elementos de lista de dos líneas por secciones. */
 function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: string }) {
@@ -80,12 +61,6 @@ function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: strin
         onPress={abrirApariencia}
       />
       <CeldaAjuste icono="candado" etiqueta="Privacidad y datos" subtitulo={cuenta.m3.privacidad} />
-
-      <EtiquetaSeccion texto="Datos" />
-      <CeldaFuenteDatos />
-      <ThemedText type="pie" style={styles.nota}>
-        {notaApi}
-      </ThemedText>
 
       <EtiquetaSeccion texto="Sesión" />
       <CeldaAjuste icono="salir" etiqueta="Cerrar sesión" subtitulo="" onPress={cerrarSesion} />
@@ -145,14 +120,6 @@ export default function Cuenta() {
           <CeldaAjuste enGrupo icono="candado" etiqueta="Privacidad y datos" />
         </GrupoAjustes>
 
-        <View style={styles.conNota}>
-          <GrupoAjustes>
-            <CeldaFuenteDatos enGrupo />
-          </GrupoAjustes>
-          <ThemedText type="pie" style={styles.notaGrupo}>
-            {notaApi}
-          </ThemedText>
-        </View>
 
         <GrupoAjustes>
           <CeldaAjuste enGrupo icono="salir" etiqueta="Cerrar sesión" onPress={cerrarSesion} />
@@ -170,9 +137,6 @@ const styles = StyleSheet.create({
   perfil: { gap: 2, paddingTop: Spacing.two, paddingBottom: Spacing.four },
   grupos: { gap: Spacing.four },
   pie: { paddingTop: Spacing.two },
-  nota: { paddingTop: Spacing.one },
-  conNota: { gap: Spacing.two },
-  notaGrupo: { paddingHorizontal: Spacing.three },
   tarjeta: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -2,10 +2,17 @@ import { useEffect } from 'react';
 
 import { api, esIdApi } from '@/api/cliente';
 import { crearAlmacen } from '@/data/almacen';
-import { listaSemana, type ProductoLista } from '@/data/datos-ejemplo';
+import { type ProductoLista } from '@/data/datos-ejemplo';
 
-/** La lista de la compra: la usan Lista, Inicio, Comparar, Ruta y el menú de la web. */
-const lista = crearAlmacen<ProductoLista[]>(listaSemana, 'sa.lista');
+/**
+ * La lista de la compra: la usan Lista, Inicio, Comparar, Ruta y el menú de la web. Empieza vacía.
+ * Quien la guardó cuando había datos de prueba tiene productos con ids como «aceite», que la API
+ * no conoce: se quitan al cargar (solo quedan los de la API, con id numérico).
+ */
+const lista = crearAlmacen<ProductoLista[]>([], 'sa.lista');
+if (lista.get().some((p) => !esIdApi(p.id))) {
+  lista.set((actual) => actual.filter((p) => esIdApi(p.id)));
+}
 
 export const useLista = lista.use;
 
