@@ -286,8 +286,11 @@ def cadena_equivalencia(
     )
 
 
-# Candidatos de cada cadena para una pregunta: con 5 cadenas, 15 productos en el contexto.
+# Candidatos de cada cadena para una pregunta: los K_TEXTO_POR_CADENA primeros de la
+# busqueda por nombre de la API y los K_POR_CADENA mas parecidos por vector, sin repetir.
+# Con 5 cadenas, hasta 30 productos en el contexto.
 K_POR_CADENA = 3
+K_TEXTO_POR_CADENA = 3
 
 
 def recuperar_para_pregunta(
@@ -297,7 +300,12 @@ def recuperar_para_pregunta(
     y unos cuantos de cada cadena (ver `Retriever.search_por_cadena`)."""
     filters = con_presupuesto(question, filters)
     if hasattr(retriever, "search_por_cadena"):
-        return retriever.search_por_cadena(question, k_por_cadena=K_POR_CADENA, filters=filters)
+        return retriever.search_por_cadena(
+            question,
+            k_por_cadena=K_POR_CADENA,
+            filters=filters,
+            k_texto_por_cadena=K_TEXTO_POR_CADENA,
+        )
     return retriever.search(question, k=k, filters=filters)
 
 

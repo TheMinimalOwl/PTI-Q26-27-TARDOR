@@ -191,3 +191,47 @@ def test_api_caida_da_503_y_no_datos_de_prueba(monkeypatch):
         assert "base de datos" in r.get_json()["error"]
     finally:
         serve._ESTADO["retriever"] = None
+
+
+def test_palabras_clave_conserva_tallas_si_se_pide():
+    assert palabras_clave("Quiero huevos L, ¿qué cadena es más barata?") == ["huevos"]
+    assert palabras_clave("Quiero huevos L, ¿qué cadena es más barata?", tallas=True) == ["huevos", "l"]
+    assert palabras_clave("desayuno por menos de 2 euros") == ["desayuno"]
+
+
+def test_search_texto_pide_la_busqueda_por_nombre_de_una_cadena(api):
+    falsa, store = api()
+    hits = store.search_texto("Aceite L de mercadona", k=1, filters=Filters(chain="mercadona"))
+    busqueda = [c[2] for c in falsa.llamadas if c[1] == "/products/search"][-1]
+    # la talla se queda, el nombre de la cadena no (va como filtro)
+    assert busqueda == {"q": "aceite l", "limit": 4, "chain": "mercadona"}
+    assert len(hits) <= 1
+    # sin palabras de producto no se pregunta a la API
+    n = len(falsa.llamadas)
+    assert store.search_texto("¿Qué hay en L?", k=3) == []
+    assert len(falsa.llamadas) == n
+
+
+def test_chains_que_falla_se_reintenta(api, monkeypatch):
+    # Si /chains falla una vez, antes la lista quedaba vacia para siempre y la QA dejaba
+    # de buscar por cadena sin avisar.
+    falsa, store = api()
+    get_bueno = falsa.get
+    fallos = {"n": 2}  # cadenas() y el primer search_por_cadena
+
+    def get(url, params=None, timeout=None):
+        if url.endswith("/chains") and fallos["n"]:
+            fallos["n"] -= 1
+            raise apistore.requests.ConnectionError("tunel caido")
+        return get_bueno(url, params=params, timeout=timeout)
+
+    monkeypatch.setattr(apistore.requests, "get", get)
+    r = Retriever(EmbedderFalso(), store)
+    assert r.cadenas() == []
+    r.search_por_cadena("aceite", k_por_cadena=1)  # sin cadenas: busqueda normal
+    assert sum(1 for c in falsa.llamadas if c[0] == "POST") == 1
+    assert r.cadenas() == ["caprabo", "mercadona"]
+    # la siguiente ya va por cadena: una peticion de vector por cadena
+    r.search_por_cadena("aceite", k_por_cadena=1)
+    posts = [c[2] for c in falsa.llamadas if c[0] == "POST"][1:]
+    assert sorted(p["chains"][0] for p in posts) == ["caprabo", "mercadona"]

@@ -211,3 +211,48 @@ def test_pregunta_recupera_de_todas_las_cadenas():
     # y con presupuesto no entra la leche de 3 EUR
     hits = recuperar_para_pregunta(r, "leche mercadona por menos de 2 euros", 5, None)
     assert "c2" not in {h.doc["id"] for h in hits} and "c1" in {h.doc["id"] for h in hits}
+
+
+def test_por_cadena_mezcla_texto_y_vector():
+    # "Huevo L 12UD" de Consum no entraba en los 3 por vector (similitudes planas);
+    # la busqueda por nombre lo trae y va delante de los de vector de su cadena.
+    docs = [
+        {"id": "m1", "name": "Huevos grandes L", "chain": "mercadona", "total": "3.05"},
+        {"id": "c1", "name": "Huevos Camperos L", "chain": "consum", "total": "2.6"},
+        {"id": "c2", "name": "Huevo L 12UD", "chain": "consum", "total": "3.05"},
+        {"id": "c3", "name": "Huevo L lujo", "chain": "consum", "total": "9"},
+    ]
+
+    class StoreConTexto(VectorStore):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self.textos = []
+
+        def search_texto(self, texto, k=3, filters=None):
+            from rag.store import Hit
+
+            self.textos.append((texto, filters.chain))
+            ids = {"consum": ["c2", "c1", "c3"]}.get(filters.chain, [])
+            sel = [d for i in ids for d in self.docs if d["id"] == i and filters.matches(d)]
+            return [Hit(doc=d, score=0.0, rank=n + 1) for n, d in enumerate(sel[:k])]
+
+    store = StoreConTexto(dim=3)
+    store.add(np.array([[0, 1, 1], [0, 1, 0.9], [0, 1, 0.1], [0, 1, 0]], dtype=np.float32), docs)
+    r = Retriever(FakeEmbedder(), store)
+
+    # (FakeEmbedder: "leche mercadona" se parece mas a m1 que a los de Consum)
+    hits = r.search_por_cadena("leche mercadona", k_por_cadena=1, k_texto_por_cadena=2)
+    ids = [h.id for h in hits]
+    assert ids == ["m1", "c2", "c1"]  # c1 sale por texto y por vector: una sola vez
+    assert [h.rank for h in hits] == [1, 2, 3]
+    assert all(h.score > 0 for h in hits)  # los de texto toman la similitud de su cadena
+    assert {c for _, c in store.textos} == {"mercadona", "consum"}
+
+    # el presupuesto tambien filtra los de texto
+    hits = r.search_por_cadena("leche mercadona", k_por_cadena=1, filters=Filters(max_total="3"), k_texto_por_cadena=2)
+    assert "c2" not in {h.id for h in hits} and "c1" in {h.id for h in hits}
+
+    # sin k_texto_por_cadena no se usa la busqueda por texto
+    store.textos.clear()
+    r.search_por_cadena("huevos L", k_por_cadena=1)
+    assert store.textos == []

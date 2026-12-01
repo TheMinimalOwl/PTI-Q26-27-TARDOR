@@ -181,30 +181,68 @@ class Retriever:
         return sorted({str(d.get("chain")) for d in self.store.docs if d.get("chain")})
 
     def search_por_cadena(
-        self, query: str, k_por_cadena: int = 3, filters: Filters | None = None
+        self,
+        query: str,
+        k_por_cadena: int = 3,
+        filters: Filters | None = None,
+        k_texto_por_cadena: int = 0,
     ) -> list[Hit]:
-        """Los `k_por_cadena` mas parecidos de **cada** cadena, juntos y por puntuacion.
+        """Unos cuantos productos de **cada** cadena para una pregunta.
 
         Para preguntas como "donde esta mas barata la leche": el top-k de todo el
         catalogo suele ser de una sola cadena (las similitudes de e5 son muy planas) y
         el asistente acababa diciendo que la mas barata era de Mercadona sin haber visto
         las demas. Si `filters` ya fija una cadena, es una busqueda normal.
+
+        Por cadena: los `k_texto_por_cadena` primeros de la busqueda por nombre del store
+        (si la tiene, `search_texto`) y luego los `k_por_cadena` mas parecidos por vector,
+        sin repetir. Las puntuaciones de las dos busquedas no son comparables, asi que el
+        orden es: dentro de cada cadena, texto y despues vector; entre cadenas, por turnos
+        (el 1.o de cada una, luego el 2.o...), empezando por la de mejor similitud.
         """
         cadenas = self.cadenas()
         if (filters and (filters.chain or filters.chains)) or len(cadenas) < 2:
             return self.search(query, k=k_por_cadena * max(len(cadenas), 1), filters=filters)
         qv = self.embedder.encode_one(query, is_query=True)  # una sola vez para todas
         base = filters or Filters()
+        con_texto = k_texto_por_cadena > 0 and hasattr(self.store, "search_texto")
 
-        def una(cadena: str) -> list[Hit]:
+        def por_vector(cadena: str) -> list[Hit]:
             f = replace(base, chain=cadena)
             if hasattr(self.store, "search_query"):  # ApiStore: una peticion por cadena
                 return self.store.search_query(query, qv, k=k_por_cadena, filters=f)
             return self.store.search(qv, k=k_por_cadena, where=f.matches, filters=f)
 
-        with ThreadPoolExecutor(max_workers=len(cadenas)) as pool:
-            hits = [h for lista in pool.map(una, cadenas) for h in lista]
-        hits.sort(key=lambda h: -h.score)
+        def por_texto(cadena: str) -> list[Hit]:
+            if not con_texto:
+                return []
+            return self.store.search_texto(
+                query, k=k_texto_por_cadena, filters=replace(base, chain=cadena)
+            )
+
+        # Todas las peticiones (vector y texto de cada cadena) a la vez.
+        with ThreadPoolExecutor(max_workers=2 * len(cadenas)) as pool:
+            vec = list(pool.map(por_vector, cadenas))
+            txt = list(pool.map(por_texto, cadenas))
+
+        bloques = []
+        for v, t in zip(vec, txt):
+            mejor = max((h.score for h in v), default=0.0)
+            ids_texto = {h.id for h in t}
+            vistos: set = set()
+            bloque = []
+            for h in t + v:
+                if h.id in vistos:
+                    continue
+                vistos.add(h.id)
+                # Los de texto toman la similitud del mejor de su cadena: no tienen coseno.
+                bloque.append(replace(h, score=mejor) if h.id in ids_texto else h)
+            if bloque:
+                bloques.append((mejor, bloque))
+        bloques.sort(key=lambda b: -b[0])
+        hits = []
+        for i in range(max((len(b) for _, b in bloques), default=0)):
+            hits.extend(b[i] for _, b in bloques if i < len(b))
         return [replace(h, rank=i + 1) for i, h in enumerate(hits)]
 
     def encode_products(self, products: list[Product]) -> list:

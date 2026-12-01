@@ -51,8 +51,13 @@ _STOP = set(
     comprar compro compra producto productos supermercado supermercados
     litro litros kilo kilos euro euros eur dame dime quiero busco buscar
     encontrar tienda tiendas cadena cadenas oferta ofertas hoy actual
+    menos debajo hasta maximo
     """.split()
 )
+
+# Tallas de una o dos letras: `palabras_clave` quita las palabras de menos de 3
+# letras, pero en "huevos L" la L es lo que distingue el producto.
+_TALLAS = {"s", "m", "l", "xl", "xxl"}
 
 
 class ApiError(RuntimeError):
@@ -65,11 +70,17 @@ def _sin_acentos(texto: str) -> str:
     )
 
 
-def palabras_clave(texto: str) -> list[str]:
-    """Palabras de la pregunta utiles para buscar por nombre."""
+def palabras_clave(texto: str, tallas: bool = False) -> list[str]:
+    """Palabras de la pregunta utiles para buscar por nombre.
+
+    Con `tallas=True` se conservan las tallas sueltas (S, M, L, XL...)."""
     limpio = _sin_acentos(texto.lower())
     palabras = re.findall(r"[a-z0-9ñ]+", limpio)
-    return [p for p in palabras if len(p) >= 3 and p not in _STOP]
+    return [
+        p
+        for p in palabras
+        if (len(p) >= 3 and p not in _STOP) or (tallas and p in _TALLAS)
+    ]
 
 
 def _doc(item: dict) -> dict:
@@ -220,11 +231,14 @@ class ApiStore:
         where=None,
         exclude_ids: set[str] | None = None,
         filters=None,
+        _docs: list[dict] | None = None,
     ) -> list[Hit]:
-        """Top-k para una consulta de texto (con su vector ya calculado)."""
+        """Top-k para una consulta de texto (con su vector ya calculado).
+
+        `_docs`: candidatos ya pedidos a `search-vector` (lo usa `search`)."""
         if where is None and filters is not None:
             where = filters.matches
-        docs = self._por_vector(qv, max(k * 4, 20), filters)
+        docs = _docs if _docs is not None else self._por_vector(qv, max(k * 4, 20), filters)
         if docs is None:
             docs = self._por_texto(texto, filters)
         if exclude_ids:
@@ -256,6 +270,36 @@ class ApiStore:
         orden = np.argsort(-scores)[:k]
         return [Hit(doc=docs[i], score=float(scores[i]), rank=r + 1) for r, i in enumerate(orden)]
 
+    def search_texto(self, texto: str, k: int = 3, filters=None) -> list[Hit]:
+        """Los `k` primeros de `GET /products/search` para las palabras clave de `texto`.
+
+        Complementa al vector en `Retriever.search_por_cadena`: con similitudes tan
+        planas, "Huevo L 12UD" de Consum se quedaba fuera de los 3 por vector y entraban
+        "Huevos Camperos L". La busqueda por texto de la API ya ordena primero los nombres
+        que empiezan por la consulta y tienen todas las palabras, y entiende singular y
+        plural. Sin palabras utiles, o si la API falla, devuelve [] (es un extra).
+        """
+        slugs = {d["chain"] for d in self.docs}
+        palabras = [p for p in palabras_clave(texto, tallas=True) if p not in slugs]
+        if not any(p not in _TALLAS for p in palabras):
+            return []
+        params = {"q": " ".join(palabras), "limit": k + 3}  # holgura para los filtros
+        if filters is not None and filters.chain:
+            params["chain"] = filters.chain
+        try:
+            datos = self._get("/products/search", params) or {}
+        except ApiError as e:
+            print(f"aviso: busqueda por texto sin respuesta ({e})")
+            return []
+        docs = [_doc(it) for it in datos.get("items") or []]
+        if filters is not None:
+            docs = [d for d in docs if filters.matches(d)]
+        docs = docs[:k]
+        for d in docs:
+            self._vistos[d["id"]] = d
+        # Sin coseno: la puntuacion la pone quien mezcla (ver search_por_cadena).
+        return [Hit(doc=d, score=0.0, rank=i + 1) for i, d in enumerate(docs)]
+
     def search(self, query, k: int = 5, where=None, exclude_ids=None, filters=None) -> list[Hit]:
         """Solo con vector (sin texto): requiere `search-vector` en la API."""
         docs = self._por_vector(query, max(k * 4, 20), filters)
@@ -264,7 +308,10 @@ class ApiStore:
                 "la API de la BD no tiene POST /products/search-vector: "
                 "sin el texto de la consulta no se puede recuperar"
             )
-        return self.search_query("", query, k=k, where=where, exclude_ids=exclude_ids, filters=filters)
+        # Se pasan los candidatos: antes `search_query` volvia a pedir search-vector.
+        return self.search_query(
+            "", query, k=k, where=where, exclude_ids=exclude_ids, filters=filters, _docs=docs
+        )
 
     # -- lectura --------------------------------------------------------------
     def get(self, product_id: str) -> dict | None:
@@ -279,14 +326,23 @@ class ApiStore:
 
     @property
     def docs(self) -> list[dict]:
-        """Una fila por cadena (lo que usan `_cadenas` de la QA y equivalencia)."""
-        if self._cadenas is None:
-            try:
-                cadenas = self._get("/chains") or []
-            except ApiError:
-                cadenas = []
-            self._cadenas = [{"chain": c.get("slug")} for c in cadenas if c.get("slug")]
-        return self._cadenas
+        """Una fila por cadena (lo que usan `_cadenas` de la QA y equivalencia).
+
+        Solo se guarda una lista no vacia: si `/chains` falla una vez, se vuelve a
+        pedir en la siguiente llamada (antes se quedaba vacia para toda la vida del
+        proceso y la QA dejaba de buscar por cadena sin decir nada)."""
+        if self._cadenas:
+            return self._cadenas
+        try:
+            cadenas = self._get("/chains") or []
+        except ApiError as e:
+            print(f"aviso: GET /chains fallo ({e}); se reintentara en la siguiente consulta")
+            return []
+        filas = [{"chain": c.get("slug")} for c in cadenas if c.get("slug")]
+        if not filas:
+            print("aviso: GET /chains no devolvio cadenas; se reintentara en la siguiente consulta")
+        self._cadenas = filas or None
+        return filas
 
     def filter(self, where) -> list[dict]:
         return [d for d in self._vistos.values() if where(d)]
