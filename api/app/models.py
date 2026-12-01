@@ -63,6 +63,8 @@ class Product(Base):
     name: Mapped[str] = mapped_column(String(300))
     category: Mapped[str] = mapped_column(String(120), default="")
     url: Mapped[str] = mapped_column(Text, default="")
+    # Foto a la web de la cadena ("" si la font no en dona o encara no l'ha portat).
+    image_url: Mapped[str] = mapped_column(Text, default="", server_default="")
     size: Mapped[str] = mapped_column(String(40), default="")         # tal com ve de la font
     size_format: Mapped[str] = mapped_column(String(20), default="")
     unit: Mapped[str | None] = mapped_column(String(10))               # kg, l, ud, m, lavado

@@ -58,6 +58,7 @@ erDiagram
     string name
     string category
     text url
+    text image_url "foto en la web de la cadena; '' si no hay"
     string size
     string size_format
     string unit "kg, l, ud, m, lavado"
@@ -87,6 +88,7 @@ erDiagram
 | `id` | `products.source_id` |
 | `name`, `category`, `url` | `products.*` |
 | `size`, `size_format`, `unit` | `products.*` |
+| `image` (JSON) o `img=` (texto) | `products.image_url`; un lote sin foto no borra la que ya hay |
 | `total`, `unit_price`, `unit_src`, `unit_reason` | `prices.*` |
 | `ref`, `ref_format` | no se guardan (solo trazabilidad en la ingesta) |
 
@@ -114,11 +116,21 @@ Ejemplo de `GET /products/search?q=aceite&limit=1`:
     "id": 2, "name": "Aceite de oliva 0,4º garrafa 5 L",
     "chain": {"slug": "mercadona", "name": "Mercadona"},
     "category": "Aceite, especias y salsas", "unit": "l", "url": "",
+    "image": "https://prod-mercadona.imgix.net/images/...jpg?fit=crop&h=300&w=300",
     "price": {"observed_on": "2026-10-20", "store": "default",
               "total": 17.25, "unit_price": 3.45, "unit_src": "calculado"}
   }]
 }
 ```
+
+`image` es la foto del producto en la web de la cadena (`null` si no la tenemos), de las
+cinco cadenas. La app la enlaza tal cual.
+
+**Solo el catálogo vigente:** la búsqueda, la lista optimizada y la búsqueda semántica solo
+devuelven productos con algún precio de los últimos `CATALOG_DAYS` días (7 por defecto; 0 =
+sin filtro). Lo que una cadena ha dejado de vender deja de salir, pero no se borra: el
+historial se conserva, `GET /products/{id}` sigue respondiendo y, si vuelve al catálogo,
+vuelve a salir.
 
 Las respuestas de búsqueda y detalle llevan la cabecera `X-Cache: HIT|MISS`.
 

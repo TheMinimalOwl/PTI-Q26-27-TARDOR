@@ -33,6 +33,8 @@ class ProductSummary(BaseModel):
     category: str
     unit: str | None
     url: str
+    # Foto del producte a la web de la cadena; null si no en tenim.
+    image: str | None = None
     price: PriceOut | None
 
 

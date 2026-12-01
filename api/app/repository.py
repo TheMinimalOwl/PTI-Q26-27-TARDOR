@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy import Integer, Numeric, and_, case, cast, func, literal, select, true
 from sqlalchemy.orm import Session, aliased, joinedload
 
+from .config import settings
 from .models import Chain, Price, Product, Store
 from .schemas import ChainOut, PriceOut, ProductDetail, ProductSummary, VectorHit
 
@@ -50,6 +51,22 @@ def _latest_price():
     return aliased(Price, latest)
 
 
+def _in_catalog():
+    """El producte té algun preu dels últims `settings.catalog_days` dies (EXISTS amb
+    l'índex ix_prices_product_date). Amaga el que ja no és al catàleg: abans sortien, per
+    exemple, 1.706 productes de Consum amb l'últim preu de tres setmanes enrere."""
+    if settings.catalog_days <= 0:
+        return true()
+    return (
+        select(Price.id)
+        .where(
+            Price.product_id == Product.id,
+            Price.observed_on >= func.current_date() - settings.catalog_days,
+        )
+        .exists()
+    )
+
+
 def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -74,6 +91,7 @@ def _summary(product: Product, price: Price | None, store_code: str | None) -> d
         category=product.category,
         unit=product.unit,
         url=product.url,
+        image=product.image_url or None,
         price=_price_out(price, store_code),
     )
 
@@ -162,7 +180,7 @@ def search_products(
     Retorna també aquesta unitat."""
     latest = _latest_price()
 
-    conditions = _name_conditions(q)
+    conditions = _name_conditions(q) + [_in_catalog()]
     if chain:
         conditions.append(Chain.slug == chain)
     if unit:
@@ -208,7 +226,7 @@ def search_by_vector(
     latest = _latest_price()
     distance = Product.embedding.cosine_distance(embedding).label("distance")
 
-    conditions = [Product.embedding.is_not(None)]
+    conditions = [Product.embedding.is_not(None), _in_catalog()]
     if chains:
         conditions.append(Chain.slug.in_(chains))
     if unit:
@@ -294,7 +312,7 @@ def cheapest_per_chain(
     Retorna la unitat i, per cadena, (producte, paquets, cost)."""
     latest = _latest_price()
 
-    conditions = _name_conditions(q)
+    conditions = _name_conditions(q) + [_in_catalog()]
     if chains:
         conditions.append(Chain.slug.in_(chains))
     main_unit = unit or _main_unit(session, conditions, q)

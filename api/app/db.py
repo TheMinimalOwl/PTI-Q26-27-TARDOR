@@ -18,6 +18,10 @@ def init_db() -> None:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS unaccent"))
         Base.metadata.create_all(conn)
+        # Columnes afegides després de crear la taula (create_all no toca les que ja hi són).
+        conn.execute(text(
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url text NOT NULL DEFAULT ''"
+        ))
 
 
 def get_session() -> Iterator[Session]:

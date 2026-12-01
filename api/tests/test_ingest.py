@@ -57,3 +57,11 @@ def test_mensaje_json():
     assert batch.chain == "carrefour"
     assert batch.items[0].id == "4241"
     assert batch.items[0].unit_price == Decimal("3.45")
+
+
+def test_foto_al_final_de_la_linea():
+    # El normalitzador afegeix `img=<url>` al final de l'últim camp; sense, queda buida.
+    img = "https://prod-mercadona.imgix.net/images/3b8c.jpg?fit=crop&h=300&w=300"
+    assert parse_clean_line(f"{LINE} img={img}").image == img
+    assert parse_clean_line(LINE).image == ""
+    assert parse_clean_line(f"{LINE} img={img}").unit_src == "fuente"
