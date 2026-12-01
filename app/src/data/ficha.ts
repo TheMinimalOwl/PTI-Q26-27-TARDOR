@@ -79,7 +79,10 @@ function fichaDeApi(
   const filas = [propia, ...otras].sort((a, b) => ordenFijo(a.cadena) - ordenFijo(b.cadena));
   // «Más barato» compara el precio de una unidad (todas son de la misma unidad). Si varias
   // empatan, gana la cadena donde ya compras más productos de tu lista: así hay menos viajes.
-  const enLista = (cadena: string) => lista.filter((p) => p.cadena === cadena).length;
+  // No cuenta este producto ni sus equivalentes de otras cadenas: son lo que se está eligiendo.
+  const esteProducto = new Set([String(producto.id), ...otras.map((o) => o.idProducto)]);
+  const enLista = (cadena: string) =>
+    lista.filter((p) => p.cadena === cadena && !esteProducto.has(p.id)).length;
   const conPrecio = [propia, ...otras].filter((f) => f.precio !== undefined);
   const minimo = Math.min(...conPrecio.map((f) => f.valorUnidad ?? Infinity));
   const empatadas = conPrecio.filter((f) => (f.valorUnidad ?? Infinity) - minimo < 0.005);
