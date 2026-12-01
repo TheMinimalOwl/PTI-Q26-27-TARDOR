@@ -44,7 +44,7 @@ minikube -p "$PROFILE" image load --overwrite=true "$IMAGE"
 minikube -p "$PROFILE" image ls | grep -q "${IMAGE}" || die "la imagen no ha llegado al nodo"
 # Como en web-up.sh: la cache de docker build crece con cada despliegue (1,7 GB tras dos el
 # 01/12/2026) y el disco de la VM va justo. KEEP_CACHE=1 para conservarla.
-[ -n "${KEEP_CACHE:-}" ] || docker builder prune -f >/dev/null
+[ -n "${KEEP_CACHE:-}" ] || docker builder prune -af >/dev/null
 
 say "manifiestos de api/k8s (namespace api)"
 k apply -k "$API_DIR/k8s/"

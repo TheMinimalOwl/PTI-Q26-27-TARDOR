@@ -57,7 +57,7 @@ docker build -q -f "$HERE/web/Dockerfile" -t "$IMAGE" "$src" >/dev/null
 minikube -p "$PROFILE" image load --overwrite=true "$IMAGE"
 minikube -p "$PROFILE" image ls | grep -q "$IMAGE" || die "la imagen no ha llegado al nodo"
 # La fase de Node (node_modules) deja ~1-2 GB de cache y el disco de la VM va justo.
-[ -n "${KEEP_CACHE:-}" ] || docker builder prune -f >/dev/null
+[ -n "${KEEP_CACHE:-}" ] || docker builder prune -af >/dev/null
 
 say "manifiesto web/web.yaml (namespace web)"
 k apply -f "$MANIFEST"
