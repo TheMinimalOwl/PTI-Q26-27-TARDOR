@@ -139,6 +139,10 @@ CEREBRAS_TIMEOUT = float(os.environ.get("RAG_CEREBRAS_TIMEOUT", "60"))
 # Esfuerzo de razonamiento (low | medium | high). Ambos modelos razonan antes
 # de responder; en low la respuesta tarda menos y gasta menos tokens.
 CEREBRAS_REASONING = os.environ.get("RAG_CEREBRAS_REASONING", "low")
+# Tope de tokens de salida, razonamiento incluido. Con 2048, qwen-3.8-27b se
+# quedaba sin tokens razonando con 15 productos de 5 cadenas ("huevos L, ¿que
+# cadena es mas barata?": 2900 de razonamiento) y devolvia `content` vacio.
+CEREBRAS_MAX_TOKENS = int(os.environ.get("RAG_CEREBRAS_MAX_TOKENS", "4096"))
 
 
 def cerebras_api_key() -> str | None:

@@ -307,7 +307,7 @@ class CerebrasLLM(BaseLLM):
             ],
             "temperature": config.TEMPERATURE,
             # Holgado: los tokens de razonamiento cuentan dentro del limite.
-            "max_completion_tokens": 2048,
+            "max_completion_tokens": config.CEREBRAS_MAX_TOKENS,
             "stream": stream,
         }
         if config.CEREBRAS_REASONING:
