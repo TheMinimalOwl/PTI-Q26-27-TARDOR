@@ -112,6 +112,12 @@ class ListLine(BaseModel):
     q: str
     amount: Money | None  # quantitat demanada (en product.unit), o null si es demanaven paquets
     packs: int            # paquets que cal comprar
+    pack_size: Money | None = Field(
+        None,
+        description="Tamaño de un paquete en la unidad del producto (6 para un pack de 6 × 1 l). "
+        "Con `amount` se compran `packs × pack_size`: si es mucho más que `amount`, en esa "
+        "cadena solo hay un formato más grande.",
+    )
     product: ProductSummary
     subtotal: Money       # preu del paquet × packs
 
