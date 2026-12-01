@@ -46,7 +46,7 @@ export function ProductoWeb(props: PropsFicha) {
       </View>
 
       <View style={styles.cabecera}>
-        <FotoProducto formato={ficha.formato} tamano={384} />
+        <FotoProducto formato={ficha.formato} foto={ficha.foto} tamano={384} />
         <View style={styles.datos}>
           <View>
             <ThemedText type="display">{ficha.nombre}</ThemedText>

@@ -56,7 +56,7 @@ function TarjetaProducto({ producto, ancho }: { producto: ProductoCatalogo; anch
       accessibilityLabel={`${producto.nombre}, ${formatoPrecio(producto.precio)}`}
       onPress={() => router.push({ pathname: '/producto/[id]', params: { id: producto.id } })}
       style={({ pressed }) => [styles.tarjeta, { width: ancho, opacity: pressed ? 0.7 : 1 }]}>
-      <FotoProducto formato={producto.formato} tamano="fluido" />
+      <FotoProducto formato={producto.formato} foto={producto.foto} tamano="fluido" />
       <View style={styles.precio}>
         {varias && <ThemedText type="pie">desde</ThemedText>}
         <ThemedText type="precio17">{formatoPrecio(producto.precio)}</ThemedText>

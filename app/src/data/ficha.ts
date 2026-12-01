@@ -27,6 +27,8 @@ export type FichaProducto = {
   /** Marca y formato (prueba) o categoría (API). */
   detalle: string;
   formato: string;
+  /** URL de la foto (API). */
+  foto?: string;
   categoria?: string;
   mejor: { cadena: string; precio: number } | null;
   tendencia: string | null;
@@ -129,6 +131,7 @@ function fichaDeApi({ producto, historial, otrasCadenas }: ProductoApi): FichaPr
     nombreCompleto: producto.name,
     detalle: producto.category,
     formato,
+    foto: producto.image ?? undefined,
     categoria: producto.category || undefined,
     mejor: mejor?.precio !== undefined ? { cadena: mejor.cadena, precio: mejor.precio } : null,
     // El historial es el de este producto: solo vale si el más barato es él mismo.

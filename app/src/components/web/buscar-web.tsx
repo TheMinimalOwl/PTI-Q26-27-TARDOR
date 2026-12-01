@@ -176,7 +176,9 @@ function FilaResultado({ producto }: { producto: ProductoCatalogo }) {
       etiqueta={producto.nombre}
       onPress={() => router.push({ pathname: '/producto/[id]', params: { id: producto.id } })}>
       <Celda ancho={ANCHO_PRODUCTO}>
-        {producto.formato ? <FotoProducto formato={producto.formato} tamano={48} /> : null}
+        {producto.formato || producto.foto ? (
+          <FotoProducto formato={producto.formato} foto={producto.foto} tamano={48} />
+        ) : null}
         <View style={styles.texto}>
           <ThemedText type="cuerpo15Medio">{producto.nombre}</ThemedText>
           <ThemedText type="pie">

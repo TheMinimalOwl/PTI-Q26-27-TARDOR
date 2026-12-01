@@ -42,6 +42,8 @@ export type ProductoCatalogo = {
   nombre: string;
   /** Texto del hueco de foto: formato del producto. */
   formato: string;
+  /** URL de la foto (API); sin ella, el hueco con el formato. */
+  foto?: string;
   /** Cadena con el precio por unidad más bajo. */
   cadena: SlugCadena;
   precio: number;

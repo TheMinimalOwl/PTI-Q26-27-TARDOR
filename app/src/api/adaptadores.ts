@@ -16,6 +16,7 @@ export function aProductoCatalogo(p: ApiProductoResumen): ProductoCatalogo | nul
     id: String(p.id),
     nombre: p.name,
     formato: '',
+    foto: p.image ?? undefined,
     cadena: p.chain.slug,
     precio: p.price.total,
     precioUnidad: precioPorUnidad(p),

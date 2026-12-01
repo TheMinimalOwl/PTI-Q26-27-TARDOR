@@ -13,17 +13,18 @@ import { formatoPrecio, nombreCadena, totalCadenas } from '@/utils/formato';
 
 type BaseProps = {
   formato: string;
+  foto?: string;
   nombre: string;
   info: ReactNode;
   derecha: ReactNode;
   onPress?: () => void;
 };
 
-function FilaBase({ formato, nombre, info, derecha, onPress }: BaseProps) {
+function FilaBase({ formato, foto, nombre, info, derecha, onPress }: BaseProps) {
   const theme = useTheme();
   const contenido = (
     <>
-      <FotoProducto formato={formato} tamano={64} />
+      <FotoProducto formato={formato} foto={foto} tamano={64} />
       <View style={styles.info}>
         <ThemedText type="cuerpo15Medio">{nombre}</ThemedText>
         {info}
@@ -56,6 +57,7 @@ export function FilaCatalogo({ producto }: { producto: ProductoCatalogo }) {
   return (
     <FilaBase
       formato={producto.formato}
+      foto={producto.foto}
       nombre={producto.nombre}
       onPress={() => router.push({ pathname: '/producto/[id]', params: { id: producto.id } })}
       info={

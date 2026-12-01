@@ -88,7 +88,7 @@ function ProductoMovil(props: PropsFicha) {
       />
 
       <View style={styles.producto}>
-        <FotoProducto formato={ficha.formato} tamano={96} />
+        <FotoProducto formato={ficha.formato} foto={ficha.foto} tamano={96} />
         <View style={styles.espacio}>
           <ThemedText type="titulo">{ficha.nombre}</ThemedText>
           <ThemedText type="pie">{ficha.detalle}</ThemedText>

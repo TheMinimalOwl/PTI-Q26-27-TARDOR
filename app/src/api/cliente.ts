@@ -29,6 +29,8 @@ export type ApiProductoResumen = {
   category: string;
   unit: string | null;
   url: string;
+  /** Foto en la web de la cadena (Mercadona, Consum y bonÀrea); null si no hay. */
+  image?: string | null;
   price: ApiPrecio | null;
 };
 
