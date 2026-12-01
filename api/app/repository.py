@@ -2,7 +2,9 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Integer, Numeric, and_, case, cast, func, literal, select, true
+from sqlalchemy import (
+    Integer, Numeric, and_, case, cast, func, literal, literal_column, or_, select, true,
+)
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from .config import settings
@@ -114,10 +116,26 @@ def _pack_size(latest, unit: str):
     return func.coalesce(func.nullif(from_label, 0), from_prices)
 
 
+# Diccionari d'arrels en castellà de PostgreSQL (el de la configuració 'spanish').
+_STEMMER = literal_column("'spanish_stem'::regdictionary")
+
+
+def _same_root(word: str):
+    """El nom té una paraula amb la mateixa arrel en castellà que `word` («huevos» troba
+    «Huevo L 12UD»; «leches», «Leche entera»), amb l'índex GIN de `name_tsv`. Arrel
+    exacta, no prefix: «leche» no troba «Lechuga»."""
+    return Product.name_tsv.op("@@")(func.plainto_tsquery("spanish", func.unaccent(word)))
+
+
 def _name_conditions(q: str) -> list:
-    """Cada paraula de `q` ha de sortir al nom (sense distingir majúscules ni accents)."""
+    """Cada paraula de `q` ha de sortir al nom (sense distingir majúscules ni accents): com a
+    tros de text, perquè la cerca va mentre s'escriu («lech» → «Leche»), o amb la mateixa
+    arrel (singular/plural: «huevos» → «Huevo»)."""
     return [
-        func.unaccent(Product.name).ilike(func.unaccent(f"%{_escape_like(word)}%"), escape="\\")
+        or_(
+            func.unaccent(Product.name).ilike(func.unaccent(f"%{_escape_like(word)}%"), escape="\\"),
+            _same_root(word),
+        )
         for word in q.split()
     ]
 
@@ -132,15 +150,22 @@ def _relevance(q: str):
     """Rellevància del nom per a la cerca `q` (expressió SQL, menys és millor):
     0 = comença per la primera paraula i totes hi surten senceres («Leche entera» per a
     «leche»); 1 = totes hi surten com a paraula sencera («Natillas de leche»); 2 = la resta,
-    alguna només com a tros de paraula («Salsa lechera»)."""
+    alguna només com a tros de paraula («Salsa lechera»). «Sencera» inclou la mateixa arrel
+    en castellà: per a «huevos», «Huevo L 12UD» és 0."""
     words = q.split()
     if not words:
         return literal(2)
     name = func.unaccent(Product.name)
     whole = and_(*[
-        name.regexp_match(func.unaccent(f"\\m{_word_regex(w)}\\M"), "i") for w in words
+        or_(name.regexp_match(func.unaccent(f"\\m{_word_regex(w)}\\M"), "i"), _same_root(w))
+        for w in words
     ])
-    starts = name.regexp_match(func.unaccent(f"^\\W*{_word_regex(words[0])}\\M"), "i")
+    # Comença per la primera paraula, o per una amb la mateixa arrel («Huevo L» per a «huevos»).
+    first = func.lower(func.unaccent(func.substring(Product.name, r"^\W*(\w+)")))
+    starts = or_(
+        name.regexp_match(func.unaccent(f"^\\W*{_word_regex(words[0])}\\M"), "i"),
+        func.ts_lexize(_STEMMER, first) == func.ts_lexize(_STEMMER, func.lower(func.unaccent(words[0]))),
+    )
     return case((and_(starts, whole), 0), (whole, 1), else_=2)
 
 

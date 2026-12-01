@@ -11,8 +11,9 @@ from decimal import Decimal
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
-    Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func,
+    Computed, Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from .config import settings
@@ -68,6 +69,12 @@ class Product(Base):
     size: Mapped[str] = mapped_column(String(40), default="")         # tal com ve de la font
     size_format: Mapped[str] = mapped_column(String(20), default="")
     unit: Mapped[str | None] = mapped_column(String(10))               # kg, l, ud, m, lavado
+    # Nom analitzat en castellà (arrels sense accents: «huevo» i «huevos» → «huev»), per a la
+    # cerca. La calcula PostgreSQL; f_unaccent la crea db.init_db abans de la taula.
+    name_tsv: Mapped[str | None] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('spanish', f_unaccent(name))", persisted=True),
+        deferred=True,  # només per filtrar: no cal portar-la amb cada producte
+    )
     # L'omple l'equip d'IA; NULL = pendent de calcular.
     embedding: Mapped[list[float] | None] = mapped_column(Vector(settings.embedding_dim))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
