@@ -74,6 +74,7 @@ def _summary(product: Product, price: Price | None, store_code: str | None) -> d
         category=product.category,
         unit=product.unit,
         url=product.url,
+        image=product.image_url or None,
         price=_price_out(price, store_code),
     )
 

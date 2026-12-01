@@ -994,6 +994,17 @@
             "type": "string",
             "title": "Url"
           },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
           "price": {
             "anyOf": [
               {
@@ -1069,6 +1080,17 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "price": {
             "anyOf": [
@@ -1238,6 +1260,17 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "price": {
             "anyOf": [

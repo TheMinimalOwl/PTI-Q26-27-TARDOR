@@ -58,6 +58,7 @@ erDiagram
     string name
     string category
     text url
+    text image_url "foto en la web de la cadena; '' si no hay"
     string size
     string size_format
     string unit "kg, l, ud, m, lavado"
@@ -87,6 +88,7 @@ erDiagram
 | `id` | `products.source_id` |
 | `name`, `category`, `url` | `products.*` |
 | `size`, `size_format`, `unit` | `products.*` |
+| `image` (JSON) o `img=` (texto) | `products.image_url`; un lote sin foto no borra la que ya hay |
 | `total`, `unit_price`, `unit_src`, `unit_reason` | `prices.*` |
 | `ref`, `ref_format` | no se guardan (solo trazabilidad en la ingesta) |
 
@@ -114,11 +116,15 @@ Ejemplo de `GET /products/search?q=aceite&limit=1`:
     "id": 2, "name": "Aceite de oliva 0,4º garrafa 5 L",
     "chain": {"slug": "mercadona", "name": "Mercadona"},
     "category": "Aceite, especias y salsas", "unit": "l", "url": "",
+    "image": "https://prod-mercadona.imgix.net/images/...jpg?fit=crop&h=300&w=300",
     "price": {"observed_on": "2026-10-20", "store": "default",
               "total": 17.25, "unit_price": 3.45, "unit_src": "calculado"}
   }]
 }
 ```
+
+`image` es la foto del producto en la web de la cadena (`null` si no la tenemos): hoy
+Mercadona, Consum y bonÀrea. La app la enlaza tal cual.
 
 Las respuestas de búsqueda y detalle llevan la cabecera `X-Cache: HIT|MISS`.
 

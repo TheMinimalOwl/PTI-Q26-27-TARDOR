@@ -325,3 +325,27 @@ def test_vector_filtros(client, embeddings):
 def test_vector_dimension_incorrecta(client):
     res = _vsearch(client, [0.1, 0.2, 0.3])
     assert res.status_code == 422
+
+
+def test_foto_se_guarda_y_no_se_borra_con_un_lote_sin_foto(client):
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def lote(image):
+        item = NormalizedItem(
+            id="test-foto", name="Galletas con foto", category="Galletas", size="1", size_format="kg",
+            unit="kg", total=Decimal("2"), unit_price=Decimal("2"), unit_src="fuente", url="",
+            image=image,
+        )
+        with SessionLocal() as session, session.begin():
+            upsert_batch(session, Batch(chain="mercadona", ts=datetime.now(timezone.utc), items=[item]))
+        cache.invalidate()
+        return client.get("/products/search", params={"q": "galletas con foto"}).json()["items"][0]
+
+    assert lote("")["image"] is None
+    assert lote("https://img/galletas.jpg")["image"] == "https://img/galletas.jpg"
+    assert lote("")["image"] == "https://img/galletas.jpg"  # un lot sense foto no l'esborra
