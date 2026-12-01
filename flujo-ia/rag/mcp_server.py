@@ -120,7 +120,7 @@ def buscar(
 
     Devuelve los `k` mejores (id, name, chain, total, unit_price...) y,
     si hay LLM, una respuesta redactada. Filtros opcionales:
-    `chain` (p.ej. 'mercadona', 'carrefour', 'lidl'), `category`
+    `chain` (p.ej. 'mercadona', 'carrefour', 'alcampo'), `category`
     (subcadena, p.ej. 'aceite'), `min_total`/`max_total` (precio total en EUR).
     """
     body = {
@@ -155,14 +155,17 @@ def equivalencia(
     nombre: str | None = None,
     chain: str | None = None,
     k: int = 8,
+    decidir: bool = True,
 ) -> dict:
     """Encuentra el equivalente de un producto en otra cadena.
 
     Pasa el `id` (o el `nombre`) del producto origen y la `chain` destino
-    (p.ej. 'carrefour'). Devuelve el origen, los candidatos recuperados,
-    el elegido y la confianza. 404 como `error` si el origen no existe.
+    (p.ej. 'carrefour'; sin distincion de mayusculas). Devuelve el origen,
+    los candidatos recuperados, el elegido y la confianza. 404 como
+    `error` si el origen no existe. Con `decidir=false` solo recupera
+    candidatos sin LLM (rapido, para procesar listas completas).
     """
-    body = {"id": id, "nombre": nombre, "chain": chain, "k": k}
+    body = {"id": id, "nombre": nombre, "chain": chain, "k": k, "decidir": decidir}
     # /equiv decide con el LLM: timeout largo.
     return _llamar("POST", "/equiv", body, timeout=_TIMEOUT_LARGO)
 

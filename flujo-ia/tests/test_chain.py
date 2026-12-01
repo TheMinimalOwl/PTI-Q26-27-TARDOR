@@ -119,6 +119,19 @@ def test_cadena_equivalencia_elige_el_candidato(retriever):
     assert estado["motivo"] == "mismo producto"
 
 
+def test_cadena_equivalencia_sin_destino_excluye_la_origen_en_mayusculas(retriever):
+    """La exclusion de la cadena origen no distingue mayusculas (ver pipelines)."""
+    llm = FakeLLM('{"pid": "2", "confianza": 0.9, "motivo": "mismo producto"}')
+    origen = dict(retriever.get("1"))
+    origen["chain"] = "Mercadona"
+    estado = cadena_equivalencia(retriever, llm).invoke(
+        {"src": origen, "embed_text": "Aceite de oliva 1 l", "vector": None}
+    )
+    assert estado["hits"]
+    for h in estado["hits"]:
+        assert h.doc["chain"] == "carrefour"
+
+
 def test_separar_respuesta_con_el_formato_del_prompt():
     texto = "RESPUESTA: 12,50 EUR/l.\nFUENTES: [1] Aceite - el mas barato; [2] Aceite - otro"
     respuesta, fuentes = separar_respuesta(texto)

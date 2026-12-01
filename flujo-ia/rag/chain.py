@@ -222,10 +222,16 @@ def cadena_equivalencia(
 
     def recuperar(state: dict) -> dict:
         origen = state["src"]
+        # Mismo criterio que en pipelines.equivalencia: cadenas sin
+        # distincion de mayusculas (la exclusion de la origen comparaba
+        # exacto y con "Mercadona" en el origen no excluia "mercadona").
+        origen_cadena = str(origen.get("chain") or "").lower()
         filtros = (
             Filters(chain=chain_destino)
             if chain_destino
-            else Filters(chains=[c for c in _cadenas(retriever) if c != origen.get("chain")])
+            else Filters(
+                chains=[c for c in _cadenas(retriever) if c.lower() != origen_cadena]
+            )
         )
         vector = state.get("vector")
         if vector is None:

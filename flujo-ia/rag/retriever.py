@@ -63,11 +63,20 @@ class Filters:
             valor = getattr(self, campo)
             if valor is not None and not isinstance(valor, Decimal):
                 setattr(self, campo, _dec(valor))
+        # Las cadenas se comparan sin distincion de mayusculas: una fuente
+        # puede decir "Mercadona" y la peticion "mercadona" (o al reves).
+        # Con igualdad exacta, un solo caracter distinto dejaba la busqueda
+        # sin candidatos ("no encuentra similares").
+        if self.chain:
+            self.chain = self.chain.strip().lower()
+        if self.chains:
+            self.chains = [c.strip().lower() for c in self.chains]
 
     def matches(self, doc: dict) -> bool:
-        if self.chain and doc.get("chain") != self.chain:
+        cadena = str(doc.get("chain") or "").lower()
+        if self.chain and cadena != self.chain:
             return False
-        if self.chains and doc.get("chain") not in self.chains:
+        if self.chains and cadena not in self.chains:
             return False
         if self.category:
             cat = str(doc.get("category", ""))

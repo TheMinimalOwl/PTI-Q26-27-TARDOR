@@ -134,6 +134,15 @@ def test_filtros_se_traducen_a_where_parametrizado():
     assert "mercadona" in params and "%aceite%" in params and "5" in params
 
 
+def test_filtro_chain_en_sql_compara_en_minusculas():
+    """LOWER en la columna: la BD del equipo puede guardar 'Mercadona'."""
+    store, conn = store_con([cols_info(), []])
+    store.search(np.array([1.0, 0.0]), filters=Filters(chain="Mercadona"))
+    sql, params = conn.cur.ejecutados[1]
+    assert 'LOWER("chain") = %s' in sql
+    assert "mercadona" in params  # Filters normaliza el parametro
+
+
 def test_exclude_ids_se_pasa_como_lista():
     store, conn = store_con([cols_info(), []])
     store.search(np.array([1.0, 0.0]), k=1, exclude_ids={"9", "8"})

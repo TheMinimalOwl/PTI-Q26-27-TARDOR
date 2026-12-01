@@ -121,12 +121,19 @@ def equivalencia(
     """
     src = producto.to_dict() if isinstance(producto, Product) else dict(producto)
 
+    # Cadena destino en minusculas (Filters ya normaliza, pero la exclusion
+    # de la cadena origen se calcula aqui y tiene que comparar igual).
+    destino = chain_destino.strip().lower() if chain_destino else None
+    origen_cadena = str(src.get("chain") or "").lower()
+
     if llm is None:
         origen = Product.from_dict(src)
         filtros = (
-            Filters(chain=chain_destino)
-            if chain_destino
-            else Filters(chains=[c for c in _cadenas(retriever) if c != src.get("chain")])
+            Filters(chain=destino)
+            if destino
+            else Filters(
+                chains=[c for c in _cadenas(retriever) if c.lower() != origen_cadena]
+            )
         )
         if vector is None:
             vector = retriever.embedder.encode_one(origen.embed_text, is_query=True)
@@ -136,7 +143,7 @@ def equivalencia(
             res.pid_elegido = hits[0].doc.get("id")
         return res
 
-    cadena = cadena_equivalencia(retriever, llm, k=k, chain_destino=chain_destino)
+    cadena = cadena_equivalencia(retriever, llm, k=k, chain_destino=destino)
     entrada = {
         "src": src,
         "embed_text": Product.from_dict(src).embed_text,

@@ -53,6 +53,21 @@ def test_filtro_por_categoria_y_precio():
     assert [h.id for h in hits] == ["3"]
 
 
+def test_filtro_de_cadena_no_distinge_mayusculas():
+    """'Carrefour' en el filtro tiene que encontrar 'carrefour' en los datos.
+
+    La igualdad exacta dejaba la busqueda sin candidatos por una mayuscula:
+    el caso real de "no encuentra similares".
+    """
+    store = _store()
+    filtros = Filters(chain="  Carrefour ")  # ademas con espacios sobrantes
+    hits = store.search(np.array([1.0, 0.0], dtype=np.float32), k=4, where=filtros.matches)
+    assert [h.id for h in hits] == ["2", "4"]
+    assert filtros.chain == "carrefour"  # el parametro queda normalizado
+    assert Filters(chains=["Mercadona"]).matches({"chain": "mercadona"})
+    assert not Filters(chains=["Mercadona"]).matches({"chain": "lidl"})
+
+
 def test_exclude_ids():
     store = _store()
     hits = store.search(np.array([1.0, 0.0], dtype=np.float32), k=4, exclude_ids={"1"})

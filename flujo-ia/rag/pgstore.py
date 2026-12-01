@@ -126,10 +126,12 @@ def _filtros_sql(f: Filters, cols: dict[str, str]) -> tuple[list[str], list]:
         return _id(cols[campo])
 
     if f.chain:
-        clausulas.append(f"{col('chain')} = %s")
+        # LOWER en la columna: la BD puede guardar "Mercadona" y el filtro
+        # viene en minusculas (Filters ya normaliza el parametro).
+        clausulas.append(f"LOWER({col('chain')}) = %s")
         params.append(f.chain)
     if f.chains:
-        clausulas.append(f"{col('chain')} = ANY(%s)")
+        clausulas.append(f"LOWER({col('chain')}) = ANY(%s)")
         params.append(list(f.chains))
     if f.category:
         patron = (

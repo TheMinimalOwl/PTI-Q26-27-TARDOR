@@ -123,6 +123,22 @@ def test_equiv_por_nombre(cliente):
     assert isinstance(d["candidatos"], list)
 
 
+def test_equiv_decidir_false_da_candidatos_sin_llm(cliente):
+    """decidir:false: pase de listas sin esperar al LLM (10-20 s por producto)."""
+    r = cliente.post(
+        "/equiv",
+        json={"nombre": "aceite de oliva", "chain": "Carrefour", "decidir": False},
+    )
+    assert r.status_code == 200
+    d = r.get_json()
+    assert d["decidido"] is False
+    assert d["candidatos"]
+    assert d["elegido"]  # el top-1 recuperado pasa a ser el elegido
+    assert d["proveedor"] is None and d["confianza"] is None
+    # destino 'Carrefour' con datos en minuscula: el filtro que antes fallaba
+    assert all(h["chain"] == "carrefour" for h in d["candidatos"])
+
+
 def test_cors_permite_otro_origen(cliente):
     """La app llama desde otro origen: todas las respuestas llevan CORS."""
     r = cliente.get("/health")

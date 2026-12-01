@@ -256,3 +256,26 @@ def test_por_cadena_mezcla_texto_y_vector():
     store.textos.clear()
     r.search_por_cadena("huevos L", k_por_cadena=1)
     assert store.textos == []
+
+
+def test_equivalencia_destino_con_mayusculas_distintas(retriever):
+    """El destino 'Carrefour' tiene que encontrar los 'carrefour' de los datos."""
+    origen = retriever.get("1")
+    res = equivalencia(retriever, None, origen, chain_destino="Carrefour")
+    assert res.candidatos
+    for h in res.candidatos:
+        assert h.doc["chain"] == "carrefour"
+
+
+def test_equivalencia_sin_destino_excluye_la_origen_aunque_venga_en_mayusculas(retriever):
+    """Origen 'Mercadona' con datos en 'mercadona': la exclusion tiene que funcionar.
+
+    Antes comparaba exacto y no excluia nada: los candidatos de la propia
+    cadena se colaban en la lista de equivalentes.
+    """
+    origen = dict(retriever.get("1"))
+    origen["chain"] = "Mercadona"
+    res = equivalencia(retriever, None, origen)
+    assert res.candidatos
+    for h in res.candidatos:
+        assert h.doc["chain"] != "mercadona"

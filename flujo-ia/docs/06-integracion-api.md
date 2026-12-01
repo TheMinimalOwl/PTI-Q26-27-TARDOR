@@ -67,8 +67,20 @@ opcionales. Devuelve `resultados` (con `rank`, `score`, `id`, `name`,
 ```
 
 Devuelve `origen`, `candidatos` (top-k en la cadena destino), `elegido`
-(el equivalente o `null`), `confianza` y `motivo`. **404** si el producto
-origen no existe.
+(el equivalente o `null`), `confianza`, `motivo` y `decidido` (si la
+decision es del LLM). **404** si el producto origen no existe.
+
+- Las cadenas se comparan **sin distincion de mayusculas**: `"Carrefour"`
+  y `"carrefour"`, o los datos como `"Mercadona"`, dan el mismo filtro.
+- `"decidir": false` (opcional): **solo recuperacion de candidatos, sin
+  LLM** — el top-1 pasa a ser `elegido`, `decidido` sale `false` y no se
+  espera al modelo. Pensado para procesar listas completas, donde el LLM
+  (10-20 s por producto) no escala; con `true` (defecto) se mantiene el
+  comportamiento de siempre.
+
+```json
+{"id": "10001", "chain": "carrefour", "decidir": false}
+```
 
 ### `POST /ask` — el asistente (el que consume la pantalla de preguntas)
 

@@ -295,8 +295,17 @@ def equiv():
         doc = hits[0].doc if hits else None
     if doc is None:
         return jsonify({"error": "no se encuentra el producto origen"}), 404
+    # decidir:false -> solo recuperacion de candidatos, sin LLM: pensado para
+    # procesar listas completas (el LLM cuesta 10-20 s por producto). El
+    # top-1 recuperado pasa a ser `elegido` y `decidido` lo dice en la
+    # respuesta, para que el cliente sepa de donde sale.
+    decidir = bool(payload.get("decidir", True))
     res = equivalencia(
-        retriever, _llm(), Product.from_dict(doc), chain_destino=payload.get("chain"), k=k
+        retriever,
+        _llm() if decidir else None,
+        Product.from_dict(doc),
+        chain_destino=payload.get("chain"),
+        k=k,
     )
     elegido = retriever.get(res.pid_elegido) if res.pid_elegido else None
     return jsonify(
@@ -304,6 +313,7 @@ def equiv():
             "origen": doc,
             "candidatos": _hits_json(res.candidatos),
             "elegido": elegido,
+            "decidido": decidir,
             "confianza": res.confianza,
             "motivo": res.motivo,
             "proveedor": res.proveedor,
