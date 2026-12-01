@@ -73,6 +73,7 @@ export function CompararWeb({ resumen, lista }: Props) {
                     <PrecioCelda
                       texto={precio !== undefined ? formatoPrecio(precio) : undefined}
                       mejor={esMejor}
+                      nota={cestaDe(columnas[i])?.formatos[p.id]}
                     />
                   </Celda>
                 );

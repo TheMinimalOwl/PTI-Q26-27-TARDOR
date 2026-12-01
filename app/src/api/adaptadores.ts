@@ -35,6 +35,11 @@ export type CestaCadena = {
   precios: Record<string, number>;
   /** Nombre del producto que se compraría, si es distinto del de la lista (modo API). */
   productos: Record<string, string>;
+  /**
+   * «Formato de 6 l» cuando lo que se compra es mucho más que lo que pide la lista (1 l de
+   * leche y en esa cadena solo hay el pack de 6): el precio no es comparable con el resto.
+   */
+  formatos: Record<string, string>;
 };
 
 export type ResumenCesta = {
@@ -101,6 +106,9 @@ function tiendasDelReparto(cestas: CestaCadena[], donde: Record<string, string>)
         productos: Object.fromEntries(
           ids.filter((id) => c.productos[id]).map((id) => [id, c.productos[id]]),
         ),
+        formatos: Object.fromEntries(
+          ids.filter((id) => c.formatos[id]).map((id) => [id, c.formatos[id]]),
+        ),
       };
     })
     .filter((t) => t.tiene > 0);
@@ -129,6 +137,18 @@ export function resumir(cestas: CestaCadena[], productos: number): ResumenCesta 
   };
 }
 
+/** A partir de este múltiplo de lo pedido, el envase se marca como «formato distinto». */
+const FORMATO_GRANDE = 2;
+
+/** «Formato de 6 l» si la línea compra al menos el doble de lo pedido; null si no. */
+export function formatoDistinto(l: Pick<ApiLinea, 'amount' | 'packs' | 'pack_size' | 'product'>) {
+  if (l.amount == null || !l.pack_size || !l.product.unit) return null;
+  const comprado = l.packs * l.pack_size;
+  if (comprado < l.amount * FORMATO_GRANDE) return null;
+  const cantidad = String(Math.round(comprado * 1000) / 1000).replace('.', ',');
+  return `Formato de ${cantidad} ${l.product.unit}`;
+}
+
 /**
  * `/shopping-list/optimize` → ResumenCesta. `idPorConsulta` traduce cada `q` enviado al id del
  * producto de la lista.
@@ -146,6 +166,12 @@ export function resumenDesdeOptimizada(
     falta: falta.map(id),
     precios: Object.fromEntries(lineas.map((l) => [id(l.q), l.subtotal])),
     productos: Object.fromEntries(lineas.map((l) => [id(l.q), l.product.name])),
+    formatos: Object.fromEntries(
+      lineas.flatMap((l) => {
+        const formato = formatoDistinto(l);
+        return formato ? [[id(l.q), formato]] : [];
+      }),
+    ),
   });
 
   // El reparto no usa `combined` de la API: en los empates elige sin mirar los viajes. Se
