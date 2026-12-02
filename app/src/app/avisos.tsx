@@ -13,12 +13,14 @@ import { Radius, Spacing } from '@/constants/theme';
 import { avisos } from '@/data/datos-ejemplo';
 import { formatoPrecio } from '@/utils/formato';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 const abrirAjustes = () => Linking.openSettings();
 
 /** G2 · Avisos de bajada */
 export default function Avisos() {
   const theme = useTheme();
+  const t = useT();
   const m3 = Platform.OS === 'android';
   const [activos, setActivos] = useState(
     Object.fromEntries(avisos.productos.map((a) => [a.id, a.activo])) as Record<string, boolean>,
@@ -33,20 +35,20 @@ export default function Avisos() {
           <View style={styles.cabeceraAviso}>
             <Icono nombre="alerta" size={20} themeColor="onTint" />
             <ThemedText type="cuerpo15Medio" themeColor="onTint" style={styles.espacio}>
-              {avisos.notificaciones.titulo}
+              {t.avisos.notificaciones.titulo}
             </ThemedText>
           </View>
           <ThemedText type="pie" themeColor="onTint">
-            {avisos.notificaciones.textoM3}
+            {t.avisos.notificaciones.textoM3}
           </ThemedText>
-          <Boton etiqueta="Abrir ajustes" onPress={abrirAjustes} style={styles.abrir} />
+          <Boton etiqueta={t.avisos.abrirAjustes} onPress={abrirAjustes} style={styles.abrir} />
         </View>
 
         <View>
-          <EtiquetaSeccion texto="Avisar cuando baje de" />
+          <EtiquetaSeccion texto={t.avisos.cuandoBaje} />
           {avisos.productos.length === 0 && (
             <ThemedText type="pie" style={styles.vacio}>
-              Todavía no tienes avisos de bajada.
+              {t.avisos.ninguno}
             </ThemedText>
           )}
           {avisos.productos.map((a) => (
@@ -54,17 +56,17 @@ export default function Avisos() {
               key={a.id}
               icono="campana"
               etiqueta={a.nombreM3}
-              subtitulo={`Por debajo de ${formatoPrecio(a.bajoDe)}`}
+              subtitulo={t.avisos.porDebajo(formatoPrecio(a.bajoDe))}
               activado={activos[a.id]}
               onCambiar={alternar(a.id)}
             />
           ))}
 
-          <EtiquetaSeccion texto="Resumen" />
+          <EtiquetaSeccion texto={t.avisos.resumen} />
           <CeldaAjuste
             icono="reloj"
-            etiqueta={avisos.resumenM3.titulo}
-            subtitulo={avisos.resumenM3.detalle}
+            etiqueta={t.avisos.resumenM3.titulo}
+            subtitulo={t.avisos.resumenM3.detalle}
             activado={resumenLunes}
             onCambiar={setResumenLunes}
           />
@@ -77,17 +79,17 @@ export default function Avisos() {
     <PantallaDetalle>
       <Aviso
         icono="info"
-        titulo={avisos.notificaciones.titulo}
-        texto={avisos.notificaciones.texto}
-        accion={{ etiqueta: 'Activar', onPress: abrirAjustes }}
+        titulo={t.avisos.notificaciones.titulo}
+        texto={t.avisos.notificaciones.texto}
+        accion={{ etiqueta: t.avisos.activar, onPress: abrirAjustes }}
       />
 
       <View>
-        <CabeceraSeccion titulo="Avisar cuando baje de" />
+        <CabeceraSeccion titulo={t.avisos.cuandoBaje} />
         <GrupoAjustes>
           {avisos.productos.length === 0 && (
             <ThemedText type="pie" style={styles.vacio}>
-              Todavía no tienes avisos de bajada.
+              {t.avisos.ninguno}
             </ThemedText>
           )}
           {avisos.productos.map((a) => (
@@ -107,7 +109,7 @@ export default function Avisos() {
         <CeldaAjuste
           enGrupo
           icono="reloj"
-          etiqueta="Resumen de bajadas los lunes"
+          etiqueta={t.avisos.resumenLunes}
           activado={resumenLunes}
           onCambiar={setResumenLunes}
         />

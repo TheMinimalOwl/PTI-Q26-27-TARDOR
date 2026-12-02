@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { esIdApi } from '@/api/cliente';
+import { textoError } from '@/api/http';
 import type { FuenteRespuesta } from '@/api/rag';
 import { Aviso } from '@/components/aviso';
 import { Cadena } from '@/components/cadena';
@@ -19,9 +20,9 @@ import { Icono } from '@/components/icono';
 import { ThemedText } from '@/components/themed-text';
 import { Celda, FilaTabla, TituloColumna } from '@/components/web/tabla';
 import { Fonts, SinContornoWeb, MaxContentWidth, Radius, Spacing, Web } from '@/constants/theme';
-import { preguntar } from '@/data/datos-ejemplo';
 import { usePreguntar, type Mensaje } from '@/data/preguntar';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 import { formatoPrecio, formatoPrecioUnidad } from '@/utils/formato';
 
 type Props = {
@@ -37,14 +38,15 @@ type Props = {
 export function VistaPreguntar({ sinConexion: forzar = false, margenInferior = 0, escritorio }: Props) {
   const conversacion = usePreguntar(forzar);
   const { mensajes, sinConexion } = conversacion;
+  const t = useT();
 
   const contenido = (
     <>
       {escritorio && (
         <View style={styles.titulo}>
-          <ThemedText type="display">Preguntar</ThemedText>
+          <ThemedText type="display">{t.preguntar.titulo}</ThemedText>
           <ThemedText type="cuerpo15" themeColor="textSecondary">
-            Responde con los precios leídos hoy. Si no lo sabe, lo dice.
+            {t.preguntar.subtitulo}
           </ThemedText>
         </View>
       )}
@@ -52,9 +54,9 @@ export function VistaPreguntar({ sinConexion: forzar = false, margenInferior = 0
         <>
           <Aviso
             icono="sinConexion"
-            titulo={preguntar.sinConexion.titulo}
-            texto={preguntar.sinConexion.texto}
-            accion={{ etiqueta: 'Reintentar', onPress: conversacion.reintentarConexion }}
+            titulo={t.preguntar.sinConexion.titulo}
+            texto={t.preguntar.sinConexion.texto}
+            accion={{ etiqueta: t.comun.reintentar, onPress: conversacion.reintentarConexion }}
           />
           <Pista />
         </>
@@ -108,12 +110,15 @@ export function VistaPreguntar({ sinConexion: forzar = false, margenInferior = 0
 }
 
 function Pista() {
+  const t = useT();
   return (
     <View style={styles.pista}>
-      <ThemedText type="titular">{preguntar.vacio.titulo}</ThemedText>
+      <ThemedText type="titular">{t.preguntar.vacio.titulo}</ThemedText>
       <ThemedText type="cuerpo15" themeColor="textSecondary">
-        {preguntar.vacio.texto}
+        {t.preguntar.vacio.texto}
       </ThemedText>
+      {/* El asistente contesta en castellano: en los otros idiomas se avisa. */}
+      {t.preguntar.avisoIdioma ? <ThemedText type="pie">{t.preguntar.avisoIdioma}</ThemedText> : null}
     </View>
   );
 }
@@ -136,13 +141,14 @@ function RespuestaMensaje({
   escritorio?: boolean;
   onReintentar: () => void;
 }) {
+  const t = useT();
   if (mensaje.estado === 'error') {
     return (
       <Aviso
         icono="alerta"
-        titulo="El asistente no ha podido responder"
-        texto={mensaje.error ?? 'Inténtalo de nuevo en un momento.'}
-        accion={{ etiqueta: 'Reintentar', onPress: onReintentar }}
+        titulo={t.preguntar.errorTitulo}
+        texto={mensaje.error ? textoError(t, mensaje.error) : t.preguntar.errorTexto}
+        accion={{ etiqueta: t.comun.reintentar, onPress: onReintentar }}
       />
     );
   }
@@ -150,7 +156,7 @@ function RespuestaMensaje({
     return mensaje.parcial ? (
       <ThemedText type="cuerpo">{mensaje.parcial}</ThemedText>
     ) : (
-      <ThemedText type="pie">Buscando en los precios de hoy…</ThemedText>
+      <ThemedText type="pie">{t.preguntar.buscando}</ThemedText>
     );
   }
 
@@ -159,13 +165,13 @@ function RespuestaMensaje({
     <View style={styles.respuesta}>
       <ThemedText type="cuerpo">{r.texto}</ThemedText>
       {r.abstenida && (
-        <ThemedText type="pie">No lo he encontrado en los precios que tenemos hoy.</ThemedText>
+        <ThemedText type="pie">{t.preguntar.abstenida}</ThemedText>
       )}
       {r.fuentes.length > 0 && <Fuentes fuentes={r.fuentes} escritorio={escritorio} />}
       {r.avisos.length > 0 && (
-        <ThemedText type="nota">{`Revisa la respuesta: ${r.avisos.join(' ')}`}</ThemedText>
+        <ThemedText type="nota">{t.preguntar.revisa(r.avisos.join(' '))}</ThemedText>
       )}
-      <ThemedText type="nota">Respuesta del asistente con los precios del catálogo.</ThemedText>
+      <ThemedText type="nota">{t.preguntar.fuente}</ThemedText>
     </View>
   );
 }
@@ -175,6 +181,7 @@ function RespuestaMensaje({
  * abren la ficha; un id que no lo sea (índice local del asistente) abre Buscar con el nombre.
  */
 function Fuentes({ fuentes, escritorio }: { fuentes: FuenteRespuesta[]; escritorio?: boolean }) {
+  const t = useT();
   const abrir = (f: FuenteRespuesta) =>
     esIdApi(f.id)
       ? router.push({ pathname: '/producto/[id]', params: { id: f.id } })
@@ -200,16 +207,16 @@ function Fuentes({ fuentes, escritorio }: { fuentes: FuenteRespuesta[]; escritor
     <View>
       <FilaTabla cabecera>
         <Celda cabecera>
-          <TituloColumna>Producto</TituloColumna>
+          <TituloColumna>{t.ficha.columnaProducto}</TituloColumna>
         </Celda>
         <Celda cabecera ancho={140}>
-          <TituloColumna>Cadena</TituloColumna>
+          <TituloColumna>{t.tabla.cadena}</TituloColumna>
         </Celda>
         <Celda cabecera derecha ancho={110}>
-          <TituloColumna>Por unidad</TituloColumna>
+          <TituloColumna>{t.tabla.porUnidad}</TituloColumna>
         </Celda>
         <Celda cabecera derecha ancho={90}>
-          <TituloColumna>Precio</TituloColumna>
+          <TituloColumna>{t.tabla.precio}</TituloColumna>
         </Celda>
       </FilaTabla>
       {fuentes.map((f) => (
@@ -242,6 +249,7 @@ function CampoPregunta({
   onEnviar: (texto: string) => void;
 }) {
   const theme = useTheme();
+  const t = useT();
   const [texto, setTexto] = useState('');
   const puedeEnviar = texto.trim().length > 0 && !deshabilitado;
 
@@ -258,17 +266,17 @@ function CampoPregunta({
           value={texto}
           onChangeText={setTexto}
           onSubmitEditing={enviar}
-          placeholder="Escribe una pregunta"
+          placeholder={t.preguntar.escribe}
           placeholderTextColor={theme.textSecondary}
           returnKeyType="send"
-          accessibilityLabel="Escribe una pregunta"
+          accessibilityLabel={t.preguntar.escribe}
           style={[styles.entrada, { color: theme.text }]}
         />
         {Platform.OS !== 'web' && <Icono nombre="micro" size={20} themeColor="textSecondary" />}
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Enviar"
+        accessibilityLabel={t.preguntar.enviar}
         accessibilityState={{ disabled: !puedeEnviar }}
         onPress={enviar}
         style={[

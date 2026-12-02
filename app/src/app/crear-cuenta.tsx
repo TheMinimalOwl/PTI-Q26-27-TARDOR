@@ -9,24 +9,26 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { cuenta } from '@/data/datos-ejemplo';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 const entrar = () => router.replace('/screens/inicio');
 
 /** A2 · Crear cuenta */
 export default function CrearCuenta() {
   const theme = useTheme();
+  const t = useT();
   const [correo, setCorreo] = useState(cuenta.correo);
   const [contrasena, setContrasena] = useState('');
 
   return (
     <PantallaDetalle llenar>
-      <ThemedText type="titulo">Crear cuenta</ThemedText>
+      <ThemedText type="titulo">{t.cuenta.crear}</ThemedText>
       <ThemedText type="cuerpo15" themeColor="textSecondary">
-        Guarda tu lista y recibe avisos cuando baje un producto.
+        {t.crearCuenta.texto}
       </ThemedText>
 
       <CampoTexto
-        etiqueta="Correo electrónico"
+        etiqueta={t.crearCuenta.correo}
         value={correo}
         onChangeText={setCorreo}
         keyboardType="email-address"
@@ -34,37 +36,37 @@ export default function CrearCuenta() {
         autoComplete="email"
       />
       <CampoTexto
-        etiqueta="Contraseña"
+        etiqueta={t.crearCuenta.contrasena}
         contrasena
         value={contrasena}
         onChangeText={setContrasena}
-        placeholder="Mínimo 8 caracteres"
+        placeholder={t.crearCuenta.minimo}
         autoComplete="new-password"
       />
 
-      <Boton etiqueta="Crear cuenta" onPress={entrar} />
+      <Boton etiqueta={t.cuenta.crear} onPress={entrar} />
 
       <View style={styles.separador}>
         <View style={[styles.linea, { backgroundColor: theme.hairline }]} />
-        <ThemedText type="pie">o</ThemedText>
+        <ThemedText type="pie">{t.crearCuenta.o}</ThemedText>
         <View style={[styles.linea, { backgroundColor: theme.hairline }]} />
       </View>
 
-      <Boton tipo="secundario" etiqueta="Continuar con Apple" onPress={entrar} />
-      <Boton tipo="secundario" etiqueta="Continuar con Google" onPress={entrar} />
+      <Boton tipo="secundario" etiqueta={t.crearCuenta.conApple} onPress={entrar} />
+      <Boton tipo="secundario" etiqueta={t.crearCuenta.conGoogle} onPress={entrar} />
 
       <View style={styles.espacio} />
 
       <ThemedText type="pie" style={styles.legal}>
-        Al crear la cuenta aceptas las{' '}
+        {t.crearCuenta.legal[0]}
         <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-          condiciones de uso
-        </ThemedText>{' '}
-        y la{' '}
-        <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-          política de privacidad
+          {t.crearCuenta.legal[1]}
         </ThemedText>
-        .
+        {t.crearCuenta.legal[2]}
+        <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
+          {t.crearCuenta.legal[3]}
+        </ThemedText>
+        {t.crearCuenta.legal[4]}
       </ThemedText>
     </PantallaDetalle>
   );

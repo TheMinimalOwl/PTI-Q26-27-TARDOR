@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { pistaError } from '@/api/http';
+import { textoError } from '@/api/http';
 import { CargarMas } from '@/components/cargar-mas';
 import { Cadena } from '@/components/cadena';
 import { CampoBusqueda } from '@/components/campo-busqueda';
@@ -16,10 +16,11 @@ import { PaginaWeb } from '@/components/web/pagina-web';
 import { Celda, FilaTabla, PrecioCelda, TituloColumna } from '@/components/web/tabla';
 import { Cadenas, Spacing, type CadenaId } from '@/constants/theme';
 import { MINIMO_LETRAS, preciosPorCadenaDe, textoRecuento, useBusqueda } from '@/data/busqueda';
-import { busqueda, filtros, type ProductoCatalogo } from '@/data/datos-ejemplo';
+import { filtros, type ProductoCatalogo } from '@/data/datos-ejemplo';
 import { filtrosIniciales, setFiltros, useFiltros } from '@/data/estado-filtros';
 import { useVistaResultados } from '@/data/estado-vista';
-import { esCadenaConocida, formatoPrecio, nombreCadena, plural } from '@/utils/formato';
+import { useT } from '@/i18n';
+import { esCadenaConocida, formatoPrecio, nombreCadena } from '@/utils/formato';
 
 const ANCHO_PRODUCTO = 296;
 const ANCHO_CADENA = 80;
@@ -31,6 +32,7 @@ export function BuscarWeb({ consulta, onCambiar }: Props) {
   const { orden, cadenas } = useFiltros();
   const resultado = useBusqueda(consulta);
   const filtradas = Cadenas.length - cadenas.length;
+  const t = useT();
 
   const alternarCadena = (id: CadenaId) =>
     setFiltros((f) => ({
@@ -42,17 +44,17 @@ export function BuscarWeb({ consulta, onCambiar }: Props) {
     <PaginaWeb>
       <View style={styles.columnas}>
         <View style={styles.filtros}>
-          <ThemedText type="titular">Filtros</ThemedText>
-          <EtiquetaFiltro texto="Ordenar por" />
+          <ThemedText type="titular">{t.filtros.titulo}</ThemedText>
+          <EtiquetaFiltro texto={t.filtros.ordenarPor} />
           {filtros.ordenes.map((o) => (
             <OpcionSeleccionable
               key={o}
-              etiqueta={o}
+              etiqueta={t.filtros.ordenes[o]}
               marcada={o === orden}
               onPress={() => setFiltros((f) => ({ ...f, orden: o }))}
             />
           ))}
-          <EtiquetaFiltro texto="Cadenas" />
+          <EtiquetaFiltro texto={t.filtros.cadenas} />
           {Cadenas.map((c) => (
             <OpcionSeleccionable
               key={c.id}
@@ -69,20 +71,20 @@ export function BuscarWeb({ consulta, onCambiar }: Props) {
             {filtradas > 0 && (
               <Chip
                 activo
-                etiqueta={`Sin ${plural(filtradas, 'cadena')}`}
+                etiqueta={t.buscar.sinCadenas(filtradas)}
                 onPress={() => setFiltros((f) => ({ ...f, cadenas: filtrosIniciales.cadenas }))}
               />
             )}
             {resultado.estado === 'ok' && (
               <ThemedText type="pie">
-                {`${textoRecuento(resultado.datos.productos.length, resultado.datos.total, resultado.datos.parecidos)} · por ${orden.toLowerCase()}`}
+                {`${textoRecuento(t, resultado.datos.productos.length, resultado.datos.total, resultado.datos.parecidos)} · ${t.buscar.por(t.filtros.ordenes[orden].toLowerCase())}`}
               </ThemedText>
             )}
             {resultado.estado === 'cargando' && consulta.trim().length >= MINIMO_LETRAS && (
-              <ThemedText type="pie">{busqueda.cargando.texto}</ThemedText>
+              <ThemedText type="pie">{t.buscar.cargando}</ThemedText>
             )}
             <View style={styles.separador} />
-            <InterruptorVista otra="Tabla" />
+            <InterruptorVista otra="tabla" />
           </View>
           <Tabla consulta={consulta} resultado={resultado} />
         </View>
@@ -107,26 +109,27 @@ function Tabla({
   resultado: ReturnType<typeof useBusqueda>;
 }) {
   const vista = useVistaResultados();
+  const t = useT();
   if (consulta.trim().length < MINIMO_LETRAS) {
     return (
-      <EstadoVacio titulo="Busca un producto" texto="Escribe al menos dos letras del nombre o la marca." />
+      <EstadoVacio titulo={t.buscar.vacio.titulo} texto={t.buscar.vacio.texto} />
     );
   }
   if (resultado.estado === 'error') {
     return (
       <EstadoVacio
-        titulo="No hemos podido cargar los precios"
-        texto={`${resultado.mensaje}. ${pistaError}`}
-        accion={{ etiqueta: 'Reintentar', onPress: resultado.reintentar }}
+        titulo={t.errores.precios}
+        texto={`${textoError(t, resultado.mensaje)}. ${t.errores.pista}`}
+        accion={{ etiqueta: t.comun.reintentar, onPress: resultado.reintentar }}
       />
     );
   }
   if (resultado.estado === 'ok' && resultado.datos.productos.length === 0) {
     return (
       <EstadoVacio
-        titulo={`Nada con «${consulta.trim()}»`}
-        texto="Prueba con otra palabra o marca, o marca más cadenas en los filtros."
-        accion={{ etiqueta: 'Preguntar al asistente', onPress: () => router.push('/preguntar') }}
+        titulo={t.buscar.nada(consulta.trim())}
+        texto={t.buscar.nadaWeb}
+        accion={{ etiqueta: t.buscar.preguntarAsistente, onPress: () => router.push('/preguntar') }}
       />
     );
   }
@@ -148,7 +151,7 @@ function Tabla({
     <View>
       <FilaTabla cabecera>
         <Celda cabecera ancho={ANCHO_PRODUCTO}>
-          <TituloColumna>Producto</TituloColumna>
+          <TituloColumna>{t.ficha.columnaProducto}</TituloColumna>
         </Celda>
         {Cadenas.map((c) => (
           <Celda key={c.id} cabecera estrecha derecha ancho={ANCHO_CADENA}>
@@ -170,6 +173,7 @@ function FilaResultado({ producto }: { producto: ProductoCatalogo }) {
   // El tinte marca la cadena más barata cuando hay con qué comparar.
   const minimo = valores.length > 1 ? Math.min(...valores) : undefined;
   const otras = Object.keys(precios).filter((c) => !esCadenaConocida(c));
+  const t = useT();
 
   return (
     <FilaTabla
@@ -185,7 +189,9 @@ function FilaResultado({ producto }: { producto: ProductoCatalogo }) {
             {[producto.formato, producto.precioUnidad].filter(Boolean).join(' · ')}
           </ThemedText>
           {otras.map((c) => (
-            <ThemedText key={c} type="pie">{`${formatoPrecio(precios[c])} en ${nombreCadena(c)}`}</ThemedText>
+            <ThemedText key={c} type="pie">
+              {t.buscar.precioEn(formatoPrecio(precios[c]), nombreCadena(c))}
+            </ThemedText>
           ))}
         </View>
       </Celda>

@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { pistaError } from '@/api/http';
+import { textoError } from '@/api/http';
 import { serieDesdeHistorial } from '@/api/producto';
 import { BotonCompartir } from '@/components/boton-compartir';
 import { CeldaAjuste } from '@/components/celda-ajuste';
@@ -14,34 +14,36 @@ import { PantallaDetalle } from '@/components/pantalla-detalle';
 import { ThemedText } from '@/components/themed-text';
 import { useFicha } from '@/data/ficha';
 import { useEscritorio } from '@/hooks/use-web';
+import { useT } from '@/i18n';
 import { formatoPrecio, nombreCadena } from '@/utils/formato';
 import { haceMeses } from '@/utils/meses';
 
-const periodos = ['6 meses', '2 años'] as const;
+const periodos = ['6m', '2a'] as const;
 type Periodo = (typeof periodos)[number];
-const MESES: Record<Periodo, number> = { '6 meses': 6, '2 años': 24 };
+const MESES: Record<Periodo, number> = { '6m': 6, '2a': 24 };
 
 /** C2 · Evolución del precio (historial de la API). */
 export default function Evolucion() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const ficha = useFicha(id, { comparar: false });
   const escritorio = useEscritorio();
-  const [periodo, setPeriodo] = useState<Periodo>('2 años');
+  const [periodo, setPeriodo] = useState<Periodo>('2a');
   const [aviso, setAviso] = useState(true);
+  const t = useT();
 
   if (ficha.estado !== 'ok' || ficha.datos === null) {
     return (
       <PantallaDetalle>
         {ficha.estado === 'cargando' ? (
-          <ThemedText type="pie">Cargando historial…</ThemedText>
+          <ThemedText type="pie">{t.evolucion.cargando}</ThemedText>
         ) : ficha.estado === 'error' ? (
           <EstadoVacio
-            titulo="No hemos podido cargar el historial"
-            texto={`${ficha.mensaje}. ${pistaError}`}
-            accion={{ etiqueta: 'Reintentar', onPress: ficha.reintentar }}
+            titulo={t.evolucion.errorTitulo}
+            texto={`${textoError(t, ficha.mensaje)}. ${t.errores.pista}`}
+            accion={{ etiqueta: t.comun.reintentar, onPress: ficha.reintentar }}
           />
         ) : (
-          <EstadoVacio titulo="Aún no tenemos este producto" texto="No hay historial que enseñar." />
+          <EstadoVacio titulo={t.ficha.noExiste.titulo} texto={t.evolucion.sinHistorialTexto} />
         )}
       </PantallaDetalle>
     );
@@ -51,6 +53,7 @@ export default function Evolucion() {
   const ultimo = producto.puntos[producto.puntos.length - 1]?.observed_on;
   const serie = serieDesdeHistorial(
     producto.puntos,
+    t,
     ultimo ? haceMeses(ultimo, MESES[periodo]) : undefined,
   );
 
@@ -58,24 +61,29 @@ export default function Evolucion() {
     <PantallaDetalle>
       <Stack.Screen
         options={{
-          title: 'Evolución del precio',
+          title: t.evolucion.titulo,
           headerBackTitle: producto.nombre.split(' ')[0],
           headerRight: () =>
             producto.mejor ? (
               <BotonCompartir
-                mensaje={`${producto.nombre}: ${formatoPrecio(producto.mejor.precio)} hoy`}
+                mensaje={t.evolucion.compartir(producto.nombre, formatoPrecio(producto.mejor.precio))}
               />
             ) : null,
         }}
       />
 
-      {escritorio && <ThemedText type="display">Evolución del precio</ThemedText>}
+      {escritorio && <ThemedText type="display">{t.evolucion.titulo}</ThemedText>}
       <View style={styles.producto}>
         <ThemedText type="cuerpo15Medio">{producto.nombreCompleto}</ThemedText>
         <ThemedText type="pie">{producto.subtituloEvolucion}</ThemedText>
       </View>
 
-      <ControlSegmentado opciones={periodos} seleccionada={periodo} onCambiar={setPeriodo} />
+      <ControlSegmentado
+        opciones={periodos}
+        etiquetas={t.evolucion.periodos}
+        seleccionada={periodo}
+        onCambiar={setPeriodo}
+      />
 
       {serie ? (
         <>
@@ -89,26 +97,26 @@ export default function Evolucion() {
           <View>
             {producto.mejor && (
               <FilaDato
-                etiqueta="Hoy"
+                etiqueta={t.evolucion.hoy}
                 detalle={nombreCadena(producto.mejor.cadena)}
                 valor={producto.mejor.precio}
               />
             )}
-            <FilaDato etiqueta="Máximo" detalle={serie.maximo.mes} valor={serie.maximo.precio} />
-            <FilaDato etiqueta={`Media de ${periodo}`} valor={serie.media} />
+            <FilaDato etiqueta={t.evolucion.maximo} detalle={serie.maximo.mes} valor={serie.maximo.precio} />
+            <FilaDato etiqueta={t.evolucion.media(t.evolucion.periodos[periodo])} valor={serie.media} />
           </View>
         </>
       ) : (
         <EstadoVacio
-          titulo="Aún no hay historial"
-          texto="Este producto tiene menos de dos precios en este periodo."
+          titulo={t.evolucion.sinHistorial}
+          texto={t.evolucion.pocosPrecios}
         />
       )}
 
       {producto.avisoBajoDe !== undefined && (
         <CeldaAjuste
           icono="campana"
-          etiqueta={`Avisarme si baja de ${formatoPrecio(producto.avisoBajoDe)}`}
+          etiqueta={t.evolucion.avisarBajoDe(formatoPrecio(producto.avisoBajoDe))}
           activado={aviso}
           onCambiar={setAviso}
         />

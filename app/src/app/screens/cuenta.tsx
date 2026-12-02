@@ -6,18 +6,37 @@ import { ContenedorPestana } from '@/components/contenedor-pestana';
 import { EtiquetaSeccion } from '@/components/etiqueta-seccion';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
-import { apariencia, avisos, cuenta } from '@/data/datos-ejemplo';
+import { avisos, cuenta } from '@/data/datos-ejemplo';
 import { useTema } from '@/data/estado-apariencia';
+import { useZona } from '@/data/estado-zona';
 import { useTheme } from '@/hooks/use-theme';
+import { nombresIdioma, usePreferenciaIdioma, useT, type Textos } from '@/i18n';
 import { enumerar, nombreCadena } from '@/utils/formato';
 
 const abrirAvisos = () => router.push('/avisos');
 const abrirApariencia = () => router.push('/apariencia');
+const abrirMiZona = () => router.push('/mi-zona');
+const abrirIdioma = () => router.push('/idioma');
+
+/** «Gràcia» o «Sin elegir» para la celda de Mi zona. */
+function useNombreZona(t: Textos) {
+  const { zona } = useZona();
+  return zona?.nombre ?? t.zona.sinElegir;
+}
+
+/** «Automático» o el nombre del idioma elegido, para la celda de Idioma. */
+function useNombreIdioma(t: Textos) {
+  const pref = usePreferenciaIdioma();
+  return pref === 'auto' ? t.idioma.automatico : nombresIdioma[pref];
+}
 const cerrarSesion = () => router.replace('/bienvenida');
 
 /** Versión Material 3: tarjeta de perfil y elementos de lista de dos líneas por secciones. */
 function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: string }) {
   const theme = useTheme();
+  const t = useT();
+  const zona = useNombreZona(t);
+  const idioma = useNombreIdioma(t);
   const iniciales = cuenta.nombre
     .split(' ')
     .map((p) => p[0])
@@ -39,51 +58,55 @@ function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: strin
         </View>
       </View>
 
-      <EtiquetaSeccion texto="Tu compra" />
-      <CeldaAjuste icono="zona" etiqueta="Mi zona" subtitulo={cuenta.m3.zona} />
+      <EtiquetaSeccion texto={t.cuenta.tuCompra} />
+      <CeldaAjuste icono="zona" etiqueta={t.zona.titulo} subtitulo={zona} onPress={abrirMiZona} />
       <CeldaAjuste
         icono="tiendas"
-        etiqueta="Tiendas favoritas"
-        subtitulo={enumerar(cuenta.m3.tiendasFavoritas.map(nombreCadena))}
+        etiqueta={t.cuenta.tiendasFavoritas}
+        subtitulo={enumerar(cuenta.m3.tiendasFavoritas.map(nombreCadena), t.comun.y)}
       />
       <CeldaAjuste
         icono="campana"
-        etiqueta="Avisos de bajada"
-        subtitulo={`${activos} activos`}
+        etiqueta={t.avisos.titulo}
+        subtitulo={t.cuenta.activos(activos)}
         onPress={abrirAvisos}
       />
 
-      <EtiquetaSeccion texto="Preferencias" />
+      <EtiquetaSeccion texto={t.cuenta.preferencias} />
       <CeldaAjuste
         icono="luna"
-        etiqueta="Apariencia"
+        etiqueta={t.apariencia.titulo}
         subtitulo={temaActual}
         onPress={abrirApariencia}
       />
-      <CeldaAjuste icono="candado" etiqueta="Privacidad y datos" subtitulo={cuenta.m3.privacidad} />
+      <CeldaAjuste icono="idioma" etiqueta={t.idioma.titulo} subtitulo={idioma} onPress={abrirIdioma} />
+      <CeldaAjuste icono="candado" etiqueta={t.cuenta.privacidad} subtitulo={t.cuenta.privacidadM3} />
 
-      <EtiquetaSeccion texto="Sesión" />
-      <CeldaAjuste icono="salir" etiqueta="Cerrar sesión" subtitulo="" onPress={cerrarSesion} />
+      <EtiquetaSeccion texto={t.cuenta.sesion} />
+      <CeldaAjuste icono="salir" etiqueta={t.cuenta.cerrarSesion} subtitulo="" onPress={cerrarSesion} />
     </>
   );
 }
 
-/** G1 · Cuenta. Mi zona, Tiendas favoritas y Privacidad aún no tienen pantalla en Figma. */
+/** G1 · Cuenta. Tiendas favoritas y Privacidad aún no tienen pantalla en Figma. */
 export default function Cuenta() {
   const tema = useTema();
+  const t = useT();
+  const zona = useNombreZona(t);
+  const idioma = useNombreIdioma(t);
   const activos = avisos.productos.filter((a) => a.activo).length;
-  const temaActual = apariencia.opciones.find((o) => o.valor === tema)?.corta;
+  const temaActual = t.apariencia.corta[tema];
 
   if (Platform.OS === 'android') {
     return (
-      <ContenedorPestana titulo="Cuenta">
+      <ContenedorPestana titulo={t.pestanas.cuenta}>
         <CuentaM3 activos={activos} temaActual={temaActual} />
       </ContenedorPestana>
     );
   }
 
   return (
-    <ContenedorPestana titulo="Cuenta">
+    <ContenedorPestana titulo={t.pestanas.cuenta}>
       <View style={styles.perfil}>
         <ThemedText type="titular" themeColor="text">
           {cuenta.nombre}
@@ -93,18 +116,24 @@ export default function Cuenta() {
 
       <View style={styles.grupos}>
         <GrupoAjustes>
-          <CeldaAjuste enGrupo icono="zona" etiqueta="Mi zona" detalle={cuenta.zona} />
+          <CeldaAjuste
+            enGrupo
+            icono="zona"
+            etiqueta={t.zona.titulo}
+            detalle={zona}
+            onPress={abrirMiZona}
+          />
           <CeldaAjuste
             enGrupo
             icono="tiendas"
-            etiqueta="Tiendas favoritas"
+            etiqueta={t.cuenta.tiendasFavoritas}
             detalle={String(cuenta.tiendasFavoritas)}
           />
           <CeldaAjuste
             enGrupo
             icono="campana"
-            etiqueta="Avisos de bajada"
-            detalle={`${activos} activos`}
+            etiqueta={t.avisos.titulo}
+            detalle={t.cuenta.activos(activos)}
             onPress={abrirAvisos}
           />
         </GrupoAjustes>
@@ -113,21 +142,28 @@ export default function Cuenta() {
           <CeldaAjuste
             enGrupo
             icono="luna"
-            etiqueta="Apariencia"
+            etiqueta={t.apariencia.titulo}
             detalle={temaActual}
             onPress={abrirApariencia}
           />
-          <CeldaAjuste enGrupo icono="candado" etiqueta="Privacidad y datos" />
+          <CeldaAjuste
+            enGrupo
+            icono="idioma"
+            etiqueta={t.idioma.titulo}
+            detalle={idioma}
+            onPress={abrirIdioma}
+          />
+          <CeldaAjuste enGrupo icono="candado" etiqueta={t.cuenta.privacidad} />
         </GrupoAjustes>
 
 
         <GrupoAjustes>
-          <CeldaAjuste enGrupo icono="salir" etiqueta="Cerrar sesión" onPress={cerrarSesion} />
+          <CeldaAjuste enGrupo icono="salir" etiqueta={t.cuenta.cerrarSesion} onPress={cerrarSesion} />
         </GrupoAjustes>
       </View>
 
       <ThemedText type="nota" style={styles.pie}>
-        {cuenta.pie}
+        {t.cuenta.pie}
       </ThemedText>
     </ContenedorPestana>
   );

@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { textoError } from '@/api/http';
 import { Boton } from '@/components/boton';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import type { MasResultados } from '@/data/busqueda';
+import { useT } from '@/i18n';
 
 /** Se empieza a pedir la página siguiente cuando el final queda a esta distancia (px). */
 const ANTES_DEL_FINAL = 600;
@@ -16,6 +18,7 @@ const ANTES_DEL_FINAL = 600;
  * IntersectionObserver), queda un botón.
  */
 export function CargarMas({ mas }: { mas: MasResultados }) {
+  const t = useT();
   const marca = useRef<ComponentRef<typeof View>>(null);
   // `mas` cambia en cada render: el observador lee siempre el último (se copia tras el render).
   const actual = useRef(mas);
@@ -64,13 +67,13 @@ export function CargarMas({ mas }: { mas: MasResultados }) {
     <View ref={marca} style={styles.caja}>
       {mas.error ? (
         <>
-          <ThemedText type="pie">{`No se han podido cargar más productos: ${mas.error}.`}</ThemedText>
-          <Boton tipo="secundario" etiqueta="Reintentar" onPress={mas.cargar} />
+          <ThemedText type="pie">{t.buscar.masError(textoError(t, mas.error))}</ThemedText>
+          <Boton tipo="secundario" etiqueta={t.comun.reintentar} onPress={mas.cargar} />
         </>
       ) : mas.cargando || automatico ? (
-        <ThemedText type="pie">Cargando más productos…</ThemedText>
+        <ThemedText type="pie">{t.buscar.cargandoMas}</ThemedText>
       ) : (
-        <Boton tipo="secundario" etiqueta="Cargar más" onPress={mas.cargar} />
+        <Boton tipo="secundario" etiqueta={t.buscar.cargarMas} onPress={mas.cargar} />
       )}
     </View>
   );

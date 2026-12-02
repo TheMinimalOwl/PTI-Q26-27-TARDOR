@@ -9,6 +9,7 @@ import { Spacing } from '@/constants/theme';
 import type { ProductoCatalogo } from '@/data/datos-ejemplo';
 import { useTheme } from '@/hooks/use-theme';
 import { formatoPrecio } from '@/utils/formato';
+import { useT } from '@/i18n';
 
 /** Ancho mínimo de una tarjeta: 2 columnas en un móvil, 4-5 en la web ancha. */
 const ANCHO_MINIMO = 160;
@@ -48,6 +49,7 @@ export function CuadriculaProductos({
 
 function TarjetaProducto({ producto, ancho }: { producto: ProductoCatalogo; ancho: number }) {
   const theme = useTheme();
+  const t = useT();
   const varias = producto.cadenasCon > 1;
 
   return (
@@ -58,7 +60,7 @@ function TarjetaProducto({ producto, ancho }: { producto: ProductoCatalogo; anch
       style={({ pressed }) => [styles.tarjeta, { width: ancho, opacity: pressed ? 0.7 : 1 }]}>
       <FotoProducto formato={producto.formato} foto={producto.foto} tamano="fluido" />
       <View style={styles.precio}>
-        {varias && <ThemedText type="pie">desde</ThemedText>}
+        {varias && <ThemedText type="pie">{t.buscar.desde}</ThemedText>}
         <ThemedText type="precio17">{formatoPrecio(producto.precio)}</ThemedText>
       </View>
       <ThemedText type="pie">{producto.precioUnidad}</ThemedText>
@@ -67,7 +69,7 @@ function TarjetaProducto({ producto, ancho }: { producto: ProductoCatalogo; anch
       </ThemedText>
       {producto.bajada ? (
         <ThemedText type="pie" style={{ color: theme.down }}>
-          {`Baja ${formatoPrecio(producto.bajada)}`}
+          {t.buscar.baja(formatoPrecio(producto.bajada))}
         </ThemedText>
       ) : null}
       <Cadena id={producto.cadena} pequena />

@@ -1,22 +1,28 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Boton } from '@/components/boton';
+import { BuscadorZona } from '@/components/buscador-zona';
 import { ControlSegmentado } from '@/components/control-segmentado';
 import { FilaPrecio } from '@/components/fila-precio';
 import { Icono } from '@/components/icono';
 import { EstadoVacio } from '@/components/estado-vacio';
 import { MapaRuta } from '@/components/mapa-ruta';
+import { textoError } from '@/api/http';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, SinContornoWeb, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useCesta } from '@/data/cesta';
 import { ruta } from '@/data/datos-ejemplo';
+import { elegirZona, useUbicacion } from '@/data/estado-zona';
 import { paradasDe, type Parada } from '@/data/ruta';
+import { atribucionOsm, type Zona } from '@/data/tiendas';
 import { useTheme } from '@/hooks/use-theme';
 import { useAltoMenuWeb } from '@/hooks/use-web';
-import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
+import { useT } from '@/i18n';
+import { formatoDistancia } from '@/utils/distancia';
+import { formatoPrecio, nombreCadena } from '@/utils/formato';
 
 const ALTO_MAPA = 340;
 
@@ -27,17 +33,26 @@ function empezarRuta(paradas: Parada[], modo: (typeof ruta.modos)[number]) {
   const coord = (c: NonNullable<Parada['coordenadas']>) => `${c.latitude},${c.longitude}`;
   const destino = ubicadas[ubicadas.length - 1];
   const intermedias = ubicadas.slice(0, -1).map(coord).join('|');
-  const viaje = modo === 'A pie' ? 'walking' : 'driving';
+  const viaje = modo === 'pie' ? 'walking' : 'driving';
   Linking.openURL(
     `https://www.google.com/maps/dir/?api=1&destination=${coord(destino)}&waypoints=${encodeURIComponent(intermedias)}&travelmode=${viaje}`,
   );
 }
 
-function SinPermiso({ onContinuar }: { onContinuar: () => void }) {
+/** F2: sin zona (ni permiso de ubicación). Se pide el permiso o se elige la zona a mano. */
+function SinPermiso({
+  onPermitir,
+  onElegir,
+  denegado,
+}: {
+  onPermitir: () => void;
+  onElegir: (zona: Zona) => void;
+  denegado: boolean;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const altoMenuWeb = useAltoMenuWeb();
-  const [origen, setOrigen] = useState('');
+  const t = useT();
 
   return (
     <ScrollView
@@ -45,35 +60,23 @@ function SinPermiso({ onContinuar }: { onContinuar: () => void }) {
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.sinPermiso, { paddingTop: insets.top + altoMenuWeb + 44 }]}>
       <View style={styles.columna}>
-        <ThemedText type="display">Ruta</ThemedText>
+        <ThemedText type="display">{t.ruta.titulo}</ThemedText>
         <View style={[styles.permiso, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="titulo" themeColor="text">
-            {ruta.sinPermiso.titulo}
+            {t.ruta.sinPermiso.titulo}
           </ThemedText>
           <ThemedText type="cuerpo15" themeColor="textSecondary">
-            {ruta.sinPermiso.texto}
+            {t.ruta.sinPermiso.texto}
           </ThemedText>
           <Boton
-            etiqueta="Permitir ubicación"
-            onPress={() => Linking.openSettings()}
+            etiqueta={denegado ? t.ruta.sinPermiso.abrirAjustes : t.ruta.sinPermiso.permitir}
+            onPress={onPermitir}
             style={styles.permitir}
           />
         </View>
         <View style={styles.origen}>
-          <ThemedText type="pieMedio">{ruta.sinPermiso.alternativa}</ThemedText>
-          <View style={[styles.campo, { backgroundColor: theme.backgroundElement }]}>
-            <Icono nombre="buscar" size={20} themeColor="textSecondary" />
-            <TextInput
-              value={origen}
-              onChangeText={setOrigen}
-              onSubmitEditing={() => origen.trim() && onContinuar()}
-              placeholder={ruta.sinPermiso.placeholder}
-              placeholderTextColor={theme.textSecondary}
-              returnKeyType="go"
-              accessibilityLabel={ruta.sinPermiso.placeholder}
-              style={[styles.entrada, { color: theme.text }]}
-            />
-          </View>
+          <ThemedText type="pieMedio">{t.ruta.sinPermiso.alternativa}</ThemedText>
+          <BuscadorZona onElegir={onElegir} />
         </View>
       </View>
     </ScrollView>
@@ -89,14 +92,19 @@ export default function Ruta() {
   const insets = useSafeAreaInsets();
   const altoMenuWeb = useAltoMenuWeb();
   const params = useLocalSearchParams<{ sinPermiso?: string; cadena?: string }>();
-  const [sinPermiso, setSinPermiso] = useState(params.sinPermiso === '1');
-  const [modo, setModo] = useState<(typeof ruta.modos)[number]>('A pie');
+  // `?sinPermiso=1` enseña F2 aunque ya haya zona (para probar el diseño).
+  const [forzarSinPermiso, setForzarSinPermiso] = useState(params.sinPermiso === '1');
+  const [modo, setModo] = useState<(typeof ruta.modos)[number]>('pie');
   const cesta = useCesta();
+  const t = useT();
+  const ubicacion = useUbicacion();
+  const origen = ubicacion.zona?.coordenadas ?? null;
+  const sinPermiso = forzarSinPermiso || !ubicacion.zona;
 
   const volver = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Volver"
+      accessibilityLabel={t.comun.volver}
       onPress={() => router.back()}
       style={[
         styles.volver,
@@ -109,7 +117,17 @@ export default function Ruta() {
   if (sinPermiso) {
     return (
       <View style={styles.raiz}>
-        <SinPermiso onContinuar={() => setSinPermiso(false)} />
+        <SinPermiso
+          denegado={ubicacion.permiso === 'denegado'}
+          onPermitir={() => {
+            setForzarSinPermiso(false);
+            ubicacion.usarGps();
+          }}
+          onElegir={(zona) => {
+            setForzarSinPermiso(false);
+            elegirZona(zona);
+          }}
+        />
         {volver}
       </View>
     );
@@ -125,18 +143,14 @@ export default function Ruta() {
         ]}>
         <View style={styles.columna}>
           {cesta.estado === 'cargando' ? (
-            <ThemedText type="pie">Calculando la ruta…</ThemedText>
+            <ThemedText type="pie">{t.ruta.calculando}</ThemedText>
           ) : (
             <EstadoVacio
-              titulo="No hay ruta que trazar"
-              texto={
-                cesta.estado === 'error'
-                  ? cesta.mensaje
-                  : 'Añade productos a la lista para ver dónde comprarlos.'
-              }
+              titulo={t.ruta.sinRuta}
+              texto={cesta.estado === 'error' ? textoError(t, cesta.mensaje) : t.ruta.sinRutaTexto}
               accion={
                 cesta.estado === 'error'
-                  ? { etiqueta: 'Reintentar', onPress: cesta.reintentar }
+                  ? { etiqueta: t.comun.reintentar, onPress: cesta.reintentar }
                   : undefined
               }
             />
@@ -156,12 +170,14 @@ export default function Ruta() {
   const paradas = paradasDe(
     unaTienda ? { ...cesta.datos, repartida: { ...repartida, tiendas: [unaTienda] } } : cesta.datos,
     cesta.lista,
+    origen,
+    t.comun.y,
   );
   const total = unaTienda?.total ?? repartida.total;
-  // Sin ubicación de las tiendas (la API aún no la tiene) no hay mapa ni ruta que trazar: la
-  // pantalla queda como reparto de la lista por tiendas.
+  // Sin tiendas de esas cadenas cerca de Mi zona no hay mapa ni ruta que trazar: la pantalla
+  // queda como reparto de la lista por tiendas.
   const conMapa = paradas.some((p) => p.coordenadas);
-  const resumen = [plural(paradas.length, 'parada'), formatoPrecio(total)].join(' · ');
+  const resumen = [t.ruta.paradas(paradas.length), formatoPrecio(total)].join(' · ');
 
   return (
     <View style={[styles.raiz, { backgroundColor: theme.background }]}>
@@ -183,11 +199,11 @@ export default function Ruta() {
               <ThemedText type="titulo">
                 {unaTienda
                   ? conMapa
-                    ? `Cómo llegar a ${nombreCadena(unaTienda.cadena)}`
-                    : `Tu lista en ${nombreCadena(unaTienda.cadena)}`
+                    ? t.ruta.comoLlegar(nombreCadena(unaTienda.cadena))
+                    : t.ruta.tuListaEn(nombreCadena(unaTienda.cadena))
                   : conMapa
-                    ? 'Ruta de tu lista'
-                    : 'Reparto de tu lista'}
+                    ? t.ruta.rutaDeTuLista
+                    : t.ruta.repartoDeTuLista}
               </ThemedText>
               <ThemedText type="cuerpo15Medio" themeColor="textSecondary">
                 {resumen}
@@ -195,10 +211,15 @@ export default function Ruta() {
             </View>
 
             {conMapa ? (
-              <ControlSegmentado opciones={ruta.modos} seleccionada={modo} onCambiar={setModo} />
+              <ControlSegmentado
+                opciones={ruta.modos}
+                etiquetas={t.ruta.modos}
+                seleccionada={modo}
+                onCambiar={setModo}
+              />
             ) : (
               <ThemedText type="pie">
-                Aún no tenemos la ubicación de las tiendas: aquí tienes qué comprar en cada cadena.
+                {t.ruta.sinTiendasCerca(ubicacion.zona?.nombre ?? t.ruta.tuZona)}
               </ThemedText>
             )}
 
@@ -207,9 +228,16 @@ export default function Ruta() {
                 <FilaPrecio
                   key={p.cadena}
                   cadena={p.cadena}
-                  detalle={[`${i + 1}`, p.direccion, p.productos].filter(Boolean).join(' · ')}
+                  detalle={[
+                    `${i + 1}`,
+                    p.direccion,
+                    p.distancia !== null ? t.comun.a(formatoDistancia(p.distancia)) : '',
+                    p.productos,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                   valor={formatoPrecio(p.total)}
-                  nota={p.unidades === 1 ? '1 producto' : `${p.unidades} productos`}
+                  nota={t.comun.productos(p.unidades)}
                 />
               ))}
             </View>
@@ -220,17 +248,22 @@ export default function Ruta() {
               </ThemedText>
               {!unaTienda && mejor && repartida.ahorro !== null && repartida.ahorro > 0 && (
                 <ThemedText type="pie">
-                  {`${formatoPrecio(repartida.ahorro)} menos que todo en ${nombreCadena(mejor.cadena)}`}
+                  {t.ruta.menosQueTodo(formatoPrecio(repartida.ahorro), nombreCadena(mejor.cadena))}
                 </ThemedText>
               )}
             </View>
 
             <View>
-              {conMapa && <Boton etiqueta="Empezar ruta" onPress={() => empezarRuta(paradas, modo)} />}
+              {conMapa && <Boton etiqueta={t.ruta.empezar} onPress={() => empezarRuta(paradas, modo)} />}
+              {conMapa && (
+                <ThemedText type="nota" themeColor="textSecondary" style={styles.atribucion}>
+                  {t.zona.tiendasOsm(atribucionOsm)}
+                </ThemedText>
+              )}
               {!unaTienda && mejor && (
                 <Boton
                   tipo="texto"
-                  etiqueta={`Prefiero una sola tienda: ${nombreCadena(mejor.cadena)}, ${formatoPrecio(mejor.total)}`}
+                  etiqueta={t.ruta.unaSola(nombreCadena(mejor.cadena), formatoPrecio(mejor.total))}
                   onPress={() => router.setParams({ cadena: mejor.cadena })}
                   style={styles.unaTienda}
                 />
@@ -284,13 +317,5 @@ const styles = StyleSheet.create({
   },
   permitir: { marginTop: Spacing.two },
   origen: { gap: Spacing.two, marginTop: Spacing.four },
-  campo: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.twelve,
-    borderRadius: Radius.surface,
-  },
-  entrada: { flex: 1, fontFamily: Fonts.sans, fontSize: 17, padding: 0, ...SinContornoWeb },
+  atribucion: { marginTop: Spacing.two },
 });

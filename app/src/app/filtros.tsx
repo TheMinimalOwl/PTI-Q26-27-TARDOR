@@ -12,12 +12,14 @@ import { filtros } from '@/data/datos-ejemplo';
 import { filtrosVacios, setFiltros, useFiltros } from '@/data/estado-filtros';
 import { useTheme } from '@/hooks/use-theme';
 import { useAltoMenuWeb } from '@/hooks/use-web';
+import { useT } from '@/i18n';
 
 /** B3 · Filtros (hoja modal nativa). Se aplican al pulsar el botón. */
 export default function Filtros() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const altoMenuWeb = useAltoMenuWeb();
+  const t = useT();
   const actuales = useFiltros();
   const [orden, setOrden] = useState(actuales.orden);
   const [cadenas, setCadenas] = useState<CadenaId[]>(actuales.cadenas);
@@ -48,15 +50,15 @@ export default function Filtros() {
           }}
           style={styles.lado}>
           <ThemedText type="cuerpo" themeColor="link">
-            Borrar
+            {t.filtros.borrar}
           </ThemedText>
         </Pressable>
         <ThemedText type="titular" style={styles.titulo}>
-          Filtros
+          {t.filtros.titulo}
         </ThemedText>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Cerrar"
+          accessibilityLabel={t.comun.cerrar}
           onPress={() => router.back()}
           style={[styles.lado, styles.cerrar]}>
           <Icono nombre="cerrar" />
@@ -65,19 +67,19 @@ export default function Filtros() {
 
       <ScrollView contentContainerStyle={styles.opciones}>
         <ThemedText type="etiqueta" style={styles.seccion}>
-          Ordenar por
+          {t.filtros.ordenarPor}
         </ThemedText>
         {filtros.ordenes.map((o) => (
           <OpcionSeleccionable
             key={o}
-            etiqueta={o}
+            etiqueta={t.filtros.ordenes[o]}
             marcada={o === orden}
             onPress={() => setOrden(o)}
           />
         ))}
 
         <ThemedText type="etiqueta" style={styles.seccion}>
-          Cadenas
+          {t.filtros.cadenas}
         </ThemedText>
         {Cadenas.map((c) => (
           <OpcionSeleccionable
@@ -91,7 +93,7 @@ export default function Filtros() {
 
       <View style={[styles.pie, { paddingBottom: insets.bottom + Spacing.two }]}>
         <Boton
-          etiqueta={cadenas.length === 0 ? 'Marca al menos una cadena' : 'Ver resultados'}
+          etiqueta={cadenas.length === 0 ? t.filtros.minimoUna : t.filtros.verResultados}
           deshabilitado={cadenas.length === 0}
           onPress={aplicar}
         />

@@ -15,7 +15,7 @@ export const RAG_URL = (process.env.EXPO_PUBLIC_RAG_URL ?? 'https://rag.superaho
 
 /** Con el modelo de 8B en CPU una respuesta tarda 9-16 s. */
 const TIEMPO_MAXIMO_MS = 60000;
-const SERVICIO = 'el asistente';
+const SERVICIO = 'asistente' as const;
 
 export type FuenteRespuesta = {
   id: string;
@@ -221,12 +221,12 @@ export const rag = {
           }
         }
       }
-      throw new ErrorApi(`${SERVICIO} cortó la respuesta`);
+      throw new ErrorApi(`cortada:${SERVICIO}`);
     } catch (e) {
       if (signal?.aborted) throw e;
       // Sin nada pintado aún, se pide la respuesta completa; si ya había texto, es un error real.
       if (acumulado === '') return rag.preguntar(question, signal);
-      throw e instanceof ErrorApi ? e : new ErrorApi(`Se perdió la conexión con ${SERVICIO}`);
+      throw e instanceof ErrorApi ? e : new ErrorApi(`perdida:${SERVICIO}`);
     } finally {
       tiempo.limpiar();
     }

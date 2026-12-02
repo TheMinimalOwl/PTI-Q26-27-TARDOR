@@ -140,13 +140,13 @@ export function resumir(cestas: CestaCadena[], productos: number): ResumenCesta 
 /** A partir de este múltiplo de lo pedido, el envase se marca como «formato distinto». */
 const FORMATO_GRANDE = 2;
 
-/** «Formato de 6 l» si la línea compra al menos el doble de lo pedido; null si no. */
+/** «6 l» si la línea compra al menos el doble de lo pedido (la pantalla añade «Formato de»); null si no. */
 export function formatoDistinto(l: Pick<ApiLinea, 'amount' | 'packs' | 'pack_size' | 'product'>) {
   if (l.amount == null || !l.pack_size || !l.product.unit) return null;
   const comprado = l.packs * l.pack_size;
   if (comprado < l.amount * FORMATO_GRANDE) return null;
   const cantidad = String(Math.round(comprado * 1000) / 1000).replace('.', ',');
-  return `Formato de ${cantidad} ${l.product.unit}`;
+  return `${cantidad} ${l.product.unit}`;
 }
 
 /**

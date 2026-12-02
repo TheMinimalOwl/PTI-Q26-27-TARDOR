@@ -5,29 +5,30 @@ import { Boton } from '@/components/boton';
 import { PantallaDetalle } from '@/components/pantalla-detalle';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { app } from '@/data/datos-ejemplo';
+import { useT } from '@/i18n';
 
 /** A1 · Bienvenida */
 export default function Bienvenida() {
+  const t = useT();
   return (
     <PantallaDetalle sinCabecera llenar estiloContenido={styles.contenido}>
       <View style={styles.texto}>
-        <ThemedText type="display">{app.nombre}</ThemedText>
-        <ThemedText type="cuerpo">{app.frase}</ThemedText>
+        <ThemedText type="display">SuperAhorro</ThemedText>
+        <ThemedText type="cuerpo">{t.bienvenida.frase}</ThemedText>
       </View>
 
       <View style={styles.espacio} />
 
       <View style={styles.acciones}>
-        <Boton etiqueta="Crear cuenta" onPress={() => router.push('/crear-cuenta')} />
+        <Boton etiqueta={t.cuenta.crear} onPress={() => router.push('/crear-cuenta')} />
         <Boton
           tipo="texto"
-          etiqueta="Ya tengo cuenta"
+          etiqueta={t.bienvenida.yaTengo}
           onPress={() => router.push('/crear-cuenta')}
         />
         <Boton
           tipo="textoNeutro"
-          etiqueta="Probar sin cuenta"
+          etiqueta={t.bienvenida.probar}
           onPress={() => router.replace('/screens/inicio')}
         />
       </View>

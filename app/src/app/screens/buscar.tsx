@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { pistaError } from '@/api/http';
+import { textoError } from '@/api/http';
 import { CargarMas } from '@/components/cargar-mas';
 import { CampoBusqueda } from '@/components/campo-busqueda';
 import { Chip } from '@/components/chip';
@@ -19,15 +19,14 @@ import { VistaPreguntar } from '@/components/vista-preguntar';
 import { BuscarWeb } from '@/components/web/buscar-web';
 import { Cadenas, MaxContentWidth, Spacing } from '@/constants/theme';
 import { MINIMO_LETRAS, textoRecuento, useBusqueda } from '@/data/busqueda';
-import { busqueda } from '@/data/datos-ejemplo';
 import { filtrosIniciales, setFiltros, useFiltros } from '@/data/estado-filtros';
 import { useVistaResultados } from '@/data/estado-vista';
 import { useMargenPestanas } from '@/hooks/use-margen-pestanas';
 import { useTheme } from '@/hooks/use-theme';
 import { useAltoMenuWeb, useEscritorio } from '@/hooks/use-web';
-import { plural } from '@/utils/formato';
+import { useT } from '@/i18n';
 
-const vistas = ['Buscar', 'Preguntar'] as const;
+const vistas = ['buscar', 'preguntar'] as const;
 const filasCargando = [0, 1, 2, 3, 4, 5];
 const abrirFiltros = () => router.push('/filtros');
 
@@ -55,22 +54,28 @@ function BuscarMovil({ consulta, onCambiar }: Props) {
   const insets = useSafeAreaInsets();
   const altoMenuWeb = useAltoMenuWeb();
   const margenPestanas = useMargenPestanas();
-  const [vista, setVista] = useState<(typeof vistas)[number]>('Buscar');
+  const [vista, setVista] = useState<(typeof vistas)[number]>('buscar');
   const { cadenas } = useFiltros();
+  const t = useT();
   const filtradas = Cadenas.length - cadenas.length;
 
   return (
     <View style={[styles.raiz, { backgroundColor: theme.background }]}>
       <View style={[styles.cabecera, { paddingTop: insets.top + altoMenuWeb + Spacing.two }]}>
         <View style={styles.columna}>
-          <ControlSegmentado opciones={vistas} seleccionada={vista} onCambiar={setVista} />
-          {vista === 'Buscar' && (
+          <ControlSegmentado
+            opciones={vistas}
+            etiquetas={{ buscar: t.pestanas.buscar, preguntar: t.preguntar.titulo }}
+            seleccionada={vista}
+            onCambiar={setVista}
+          />
+          {vista === 'buscar' && (
             <>
               <CampoBusqueda valor={consulta} onChangeText={onCambiar} autoFocus={!consulta} />
               <View style={styles.filtros}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Abrir filtros"
+                  accessibilityLabel={t.buscar.abrirFiltros}
                   onPress={abrirFiltros}
                   style={styles.abrirFiltros}>
                   <Icono nombre="filtros" size={22} />
@@ -82,12 +87,12 @@ function BuscarMovil({ consulta, onCambiar }: Props) {
                   {filtradas > 0 && (
                     <Chip
                       activo
-                      etiqueta={`Sin ${plural(filtradas, 'cadena')}`}
+                      etiqueta={t.buscar.sinCadenas(filtradas)}
                       onPress={() => setFiltros((f) => ({ ...f, cadenas: filtrosIniciales.cadenas }))}
                     />
                   )}
-                  <Chip etiqueta="Cadena" onPress={abrirFiltros} />
-                  <Chip etiqueta="Orden" onPress={abrirFiltros} />
+                  <Chip etiqueta={t.buscar.cadena} onPress={abrirFiltros} />
+                  <Chip etiqueta={t.buscar.orden} onPress={abrirFiltros} />
                 </ScrollView>
               </View>
             </>
@@ -95,7 +100,7 @@ function BuscarMovil({ consulta, onCambiar }: Props) {
         </View>
       </View>
 
-      {vista === 'Preguntar' ? (
+      {vista === 'preguntar' ? (
         <VistaPreguntar margenInferior={margenPestanas} />
       ) : (
         <ScrollView
@@ -119,18 +124,17 @@ function Resultados({ consulta }: { consulta: string }) {
   const resultado = useBusqueda(consulta);
   const { cadenas } = useFiltros();
   const vista = useVistaResultados();
+  const t = useT();
   const q = consulta.trim();
 
   if (q.length < MINIMO_LETRAS) {
-    return (
-      <EstadoVacio titulo="Busca un producto" texto="Escribe al menos dos letras del nombre o la marca." />
-    );
+    return <EstadoVacio titulo={t.buscar.vacio.titulo} texto={t.buscar.vacio.texto} />;
   }
   if (resultado.estado === 'cargando') {
     return (
       <>
         <ThemedText type="pie" style={styles.recuento}>
-          {busqueda.cargando.texto}
+          {t.buscar.cargando}
         </ThemedText>
         {filasCargando.map((i) => (
           <FilaCargando key={i} />
@@ -141,9 +145,9 @@ function Resultados({ consulta }: { consulta: string }) {
   if (resultado.estado === 'error') {
     return (
       <EstadoVacio
-        titulo="No hemos podido cargar los precios"
-        texto={`${resultado.mensaje}. ${pistaError}`}
-        accion={{ etiqueta: 'Reintentar', onPress: resultado.reintentar }}
+        titulo={t.errores.precios}
+        texto={`${textoError(t, resultado.mensaje)}. ${t.errores.pista}`}
+        accion={{ etiqueta: t.comun.reintentar, onPress: resultado.reintentar }}
       />
     );
   }
@@ -153,15 +157,11 @@ function Resultados({ consulta }: { consulta: string }) {
     const conFiltro = cadenas.length < Cadenas.length;
     return (
       <EstadoVacio
-        titulo={`Nada con «${q}»`}
-        texto={
-          conFiltro
-            ? 'Puede que esté en las cadenas que has quitado en los filtros.'
-            : 'Prueba con otra palabra o marca.'
-        }
+        titulo={t.buscar.nada(q)}
+        texto={conFiltro ? t.buscar.nadaConFiltro : t.buscar.nadaSinFiltro}
         accion={
           conFiltro
-            ? { etiqueta: 'Quitar filtros', onPress: () => setFiltros(filtrosIniciales) }
+            ? { etiqueta: t.buscar.quitarFiltros, onPress: () => setFiltros(filtrosIniciales) }
             : undefined
         }
       />
@@ -172,9 +172,9 @@ function Resultados({ consulta }: { consulta: string }) {
     <>
       <View style={styles.cabeceraResultados}>
         <ThemedText type="pie" style={styles.recuento}>
-          {textoRecuento(productos.length, total, parecidos)}
+          {textoRecuento(t, productos.length, total, parecidos)}
         </ThemedText>
-        <InterruptorVista otra="Lista" />
+        <InterruptorVista otra="lista" />
       </View>
       {vista === 'cuadricula' ? (
         <CuadriculaProductos productos={productos} />

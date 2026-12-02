@@ -5,8 +5,8 @@ import { Cadena } from '@/components/cadena';
 import { Icono } from '@/components/icono';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { errorPrecios } from '@/data/datos-ejemplo';
 import type { FichaProducto } from '@/data/ficha';
+import { useT } from '@/i18n';
 import { formatoPrecio, nombreCadena } from '@/utils/formato';
 
 export type PropsFicha = {
@@ -18,20 +18,21 @@ export type PropsFicha = {
 
 /** Precio más barato, tendencia o el aviso de C3. */
 export function MejorPrecio({ ficha, caida, onReintentar }: PropsFicha) {
+  const t = useT();
   if (caida) {
     return (
       <Aviso
         icono="alerta"
-        titulo={`Falta el precio de ${nombreCadena(caida)}`}
-        texto={errorPrecios.texto}
-        accion={{ etiqueta: 'Reintentar', onPress: onReintentar }}
+        titulo={t.ficha.faltaPrecio(nombreCadena(caida))}
+        texto={t.ficha.webNoResponde}
+        accion={{ etiqueta: t.comun.reintentar, onPress: onReintentar }}
       />
     );
   }
   if (!ficha.mejor) {
     return (
       <ThemedText type="cuerpo15" themeColor="textSecondary">
-        Sin precio actual.
+        {t.ficha.sinPrecio}
       </ThemedText>
     );
   }
@@ -42,7 +43,7 @@ export function MejorPrecio({ ficha, caida, onReintentar }: PropsFicha) {
           {formatoPrecio(ficha.mejor.precio)}
         </ThemedText>
         <ThemedText type="cuerpo15" themeColor="textSecondary">
-          en
+          {t.ficha.en}
         </ThemedText>
         <Cadena id={ficha.mejor.cadena} />
       </View>

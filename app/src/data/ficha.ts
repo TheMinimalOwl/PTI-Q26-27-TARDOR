@@ -6,6 +6,7 @@ import { Cadenas } from '@/constants/theme';
 import { type ProductoLista } from '@/data/datos-ejemplo';
 import { useLista } from '@/data/estado-lista';
 import { formatoPrecio, formatoPrecioUnidad } from '@/utils/formato';
+import { useT, type Textos } from '@/i18n';
 import { fechaCorta } from '@/utils/meses';
 
 /** Precio en una cadena para la tabla «Precio por cadena». */
@@ -56,6 +57,7 @@ const ordenFijo = (cadena: string) => {
 function fichaDeApi(
   { producto, historial, otrasCadenas }: ProductoApi,
   lista: ProductoLista[],
+  t: Textos,
 ): FichaProducto {
   const total = producto.price?.total ?? null;
   const propia: FilaFicha & { valorUnidad?: number } = {
@@ -63,7 +65,9 @@ function fichaDeApi(
     precio: total ?? undefined,
     precioUnidad: precioPorUnidad(producto) || undefined,
     valorUnidad: producto.price?.unit_price ?? undefined,
-    detalle: producto.price ? `Precio del ${fechaCorta(producto.price.observed_on)}` : undefined,
+    detalle: producto.price
+      ? t.ficha.precioDel(fechaCorta(producto.price.observed_on, t.meses))
+      : undefined,
   };
   // De las otras cadenas, el equivalente que elige el asistente (`/equiv`).
   const otras = otrasCadenas
@@ -84,8 +88,13 @@ function fichaDeApi(
   const enLista = (cadena: string) =>
     lista.filter((p) => p.cadena === cadena && !esteProducto.has(p.id)).length;
   const conPrecio = [propia, ...otras].filter((f) => f.precio !== undefined);
-  const minimo = Math.min(...conPrecio.map((f) => f.valorUnidad ?? Infinity));
-  const empatadas = conPrecio.filter((f) => (f.valorUnidad ?? Infinity) - minimo < 0.005);
+  // Si ninguna fila trae precio por unidad (la API no lo sabe), se compara el precio del envase;
+  // si alguna lo trae, solo compiten las que lo tienen (las demás son de otra unidad).
+  const porUnidad = conPrecio.some((f) => f.valorUnidad !== undefined);
+  const valor = (f: (typeof conPrecio)[number]) =>
+    (porUnidad ? f.valorUnidad : f.precio) ?? Infinity;
+  const minimo = Math.min(...conPrecio.map(valor));
+  const empatadas = conPrecio.filter((f) => valor(f) !== Infinity && valor(f) - minimo < 0.005);
   const mejor =
     [...empatadas].sort(
       (a, b) =>
@@ -96,11 +105,11 @@ function fichaDeApi(
   const notaMejor = !mejor
     ? ''
     : empatadas.length < 2
-      ? 'Más barato'
+      ? t.ficha.masBarato
       : enLista(mejor.cadena) > 0
-        ? `Mismo precio · ya compras ${enLista(mejor.cadena)} aquí`
-        : `Mismo precio en ${empatadas.length} cadenas`;
-  const serie = serieDesdeHistorial(historial.points);
+        ? t.ficha.empateYaCompras(enLista(mejor.cadena))
+        : t.ficha.empateEn(empatadas.length);
+  const serie = serieDesdeHistorial(historial.points, t);
   const formato = [producto.size, producto.size_format].filter(Boolean).join(' ').trim();
 
   return {
@@ -117,15 +126,12 @@ function fichaDeApi(
         : null,
     // El historial es el de este producto: solo vale si el más barato es él mismo.
     tendencia:
-      total != null && mejor === propia ? tendenciaDesdeSerie(serie, total) : null,
+      total != null && mejor === propia ? tendenciaDesdeSerie(serie, total, t) : null,
     filas: filas.map(({ valorUnidad: _v, ...f }) => f),
-    columnaDetalle: 'Producto',
-    nota:
-      otras.length === 0
-        ? 'Aún no comparamos este producto en las otras cadenas.'
-        : 'En las otras cadenas, el producto equivalente que elige el asistente.',
+    columnaDetalle: t.ficha.columnaProducto,
+    nota: otras.length === 0 ? t.ficha.sinComparar : t.ficha.equivalentes,
     puntos: historial.points,
-    subtituloEvolucion: `Precio en ${producto.chain.name}`,
+    subtituloEvolucion: t.ficha.precioEn(producto.chain.name),
     paraLista: {
       id: String(producto.id),
       nombre: producto.name,
@@ -136,7 +142,7 @@ function fichaDeApi(
     },
     compartir:
       total != null
-        ? `${producto.name}: ${formatoPrecio(total)} en ${producto.chain.name}`
+        ? t.ficha.compartir(producto.name, formatoPrecio(total), producto.chain.name)
         : producto.name,
   };
 }
@@ -152,8 +158,11 @@ export function useFicha(
   const desdeApi = esIdApi(id);
   const peticion = useProductoApi(id, { comparar, activa: desdeApi });
   const lista = useLista();
+  const t = useT();
   if (!desdeApi) return { estado: 'ok', datos: null, reintentar: peticion.reintentar };
-  return peticion.estado === 'ok' ? { ...peticion, datos: fichaDeApi(peticion.datos, lista) } : peticion;
+  return peticion.estado === 'ok'
+    ? { ...peticion, datos: fichaDeApi(peticion.datos, lista, t) }
+    : peticion;
 }
 
 /** Ids de las cadenas de la ficha, en orden de precio (la tabla de W3 va de más barato a más caro). */

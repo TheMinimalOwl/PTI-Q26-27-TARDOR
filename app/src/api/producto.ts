@@ -1,6 +1,7 @@
 import { api, type ApiHistorial, type ApiPrecio, type ApiProductoDetalle } from '@/api/cliente';
 import { rag, type Equivalente } from '@/api/rag';
 import { usePeticion } from '@/api/use-peticion';
+import type { Textos } from '@/i18n/es';
 import { fechaCorta } from '@/utils/meses';
 
 export type ProductoApi = {
@@ -66,8 +67,13 @@ const diasEntre = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86
 /**
  * Historial de la API (del más antiguo al más reciente) → datos de GraficaPrecio. Usa el precio
  * del envase. `desde` (YYYY-MM-DD) recorta el periodo. Con menos de dos puntos no hay gráfica.
+ * Las fechas del eje van en el idioma de `t`.
  */
-export function serieDesdeHistorial(puntos: ApiPrecio[], desde?: string): SerieGrafica | null {
+export function serieDesdeHistorial(
+  puntos: ApiPrecio[],
+  t: Textos,
+  desde?: string,
+): SerieGrafica | null {
   const validos = puntos.filter(
     (p): p is ApiPrecio & { total: number } =>
       p.total != null && (!desde || p.observed_on >= desde),
@@ -88,7 +94,9 @@ export function serieDesdeHistorial(puntos: ApiPrecio[], desde?: string): SerieG
   const ultimo = validos[validos.length - 1].observed_on;
   const corto = diasEntre(primero, ultimo) < 90;
   const etiqueta = (iso: string) =>
-    corto ? fechaCorta(iso).split(' ').slice(0, 2).join(' ') : fechaCorta(iso, false);
+    corto
+      ? fechaCorta(iso, t.meses).split(' ').slice(0, 2).join(' ')
+      : fechaCorta(iso, t.meses, false);
   const [ini, mid, fin] = [etiqueta(primero), etiqueta(mitad.observed_on), etiqueta(ultimo)];
 
   return {
@@ -99,13 +107,13 @@ export function serieDesdeHistorial(puntos: ApiPrecio[], desde?: string): SerieG
     media: valores.reduce((a, b) => a + b, 0) / valores.length,
     guias,
     estable,
-    desde: fechaCorta(primero),
+    desde: fechaCorta(primero, t.meses),
   };
 }
 
 /** «53 % menos que en nov 2024» si hoy está por debajo del máximo del historial. */
-export function tendenciaDesdeSerie(serie: SerieGrafica | null, actual: number) {
+export function tendenciaDesdeSerie(serie: SerieGrafica | null, actual: number, t: Textos) {
   if (!serie || actual >= serie.maximo.precio) return null;
   const porcentaje = Math.round((1 - actual / serie.maximo.precio) * 100);
-  return porcentaje > 0 ? `${porcentaje} % menos que en ${serie.maximo.mes}` : null;
+  return porcentaje > 0 ? t.ficha.tendencia(porcentaje, serie.maximo.mes) : null;
 }

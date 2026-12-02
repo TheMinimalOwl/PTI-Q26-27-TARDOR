@@ -1,0 +1,356 @@
+import type { Textos } from '@/i18n/es';
+
+/** English texts. They must have every key in es.ts (the `Textos` type checks it). */
+
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const products = (n: number) => (n === 1 ? '1 product' : `${n} products`);
+const shops = (n: number) => (n === 1 ? '1 shop' : `${n} shops`);
+
+export const en: Textos = {
+  meses: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+
+  comun: {
+    atras: 'Back',
+    volver: 'Back',
+    cerrar: 'Close',
+    compartir: 'Share',
+    reintentar: 'Try again',
+    y: 'and',
+    a: (distancia) => `${distancia} away`,
+    productos: products,
+  },
+
+  pestanas: { inicio: 'Home', buscar: 'Search', lista: 'List', cuenta: 'Account' },
+
+  menu: {
+    logo: 'SuperAhorro, home',
+    miLista: 'My list',
+    menu: 'Menu',
+    modoClaro: 'Switch to light mode',
+    modoOscuro: 'Switch to dark mode',
+  },
+
+  errores: {
+    precios: "We couldn't load the prices",
+    pista: 'Check your connection and try again.',
+    servicio: { api: 'the API', asistente: 'the assistant' },
+    conexion: (quien) => `Couldn't connect to ${quien}`,
+    estado: (quien, estado) => `${capitalise(quien)} replied with error ${estado}`,
+    formato: (quien) => `${capitalise(quien)} sent a response we couldn't read`,
+    cortada: (quien) => `${capitalise(quien)} cut the answer short`,
+    perdida: (quien) => `Lost the connection to ${quien}`,
+  },
+
+  bienvenida: {
+    frase: 'Compare the price of your shopping at the five chains in your area.',
+    yaTengo: 'I already have an account',
+    probar: 'Try without an account',
+  },
+
+  crearCuenta: {
+    texto: 'Save your list and get alerts when a product drops in price.',
+    correo: 'Email',
+    contrasena: 'Password',
+    minimo: 'At least 8 characters',
+    mostrar: 'Show password',
+    ocultar: 'Hide password',
+    o: 'or',
+    conApple: 'Continue with Apple',
+    conGoogle: 'Continue with Google',
+    legal: [
+      'By creating an account you accept the ',
+      'terms of use',
+      ' and the ',
+      'privacy policy',
+      '.',
+    ],
+  },
+
+  inicio: {
+    titulo: (zona) => (zona ? `Today in ${zona}` : 'Today'),
+    tituloWeb: (zona) => (zona ? `Today's prices in ${zona}` : "Today's prices"),
+    actualizado: 'Prices read every morning · Barcelona',
+    preciosHoy: "today's prices",
+    leidos: (n, cadenas) => `Read every morning at ${n} chains: ${cadenas}.`,
+    preguntaSugerida: 'where is my list cheapest?',
+    duda: 'Got a question?',
+    preguntaEjemplo: 'Ask, for example, where your list is cheapest',
+  },
+
+  buscar: {
+    placeholder: 'Product, brand or barcode',
+    campo: 'Search for a product',
+    borrar: 'Clear',
+    abrirFiltros: 'Open filters',
+    cadena: 'Chain',
+    orden: 'Sort',
+    sinCadenas: (n) => (n === 1 ? 'Without 1 chain' : `Without ${n} chains`),
+    quitarFiltro: (filtro) => `Remove filter ${filtro}`,
+    quitarFiltros: 'Remove filters',
+    vacio: {
+      titulo: 'Search for a product',
+      texto: 'Type at least two letters of the name or brand.',
+    },
+    cargando: 'Checking prices at 5 chains',
+    nada: (q) => `Nothing for “${q}”`,
+    nadaConFiltro: "It may be at the chains you've filtered out.",
+    nadaSinFiltro: 'Try another word or brand.',
+    nadaWeb: 'Try another word or brand, or tick more chains in the filters.',
+    preguntarAsistente: 'Ask the assistant',
+    recuento: products,
+    recuentoDe: (visibles, total) => `${visibles} of ${products(total)}`,
+    recuentoParecidos: (n) =>
+      `No exact matches: ${n === 1 ? '1 similar product' : `${n} similar products`}`,
+    por: (orden) => `by ${orden}`,
+    vistas: { cuadricula: 'Grid', tabla: 'Table', lista: 'List' },
+    desde: 'from',
+    baja: (cuanto) => `Down ${cuanto}`,
+    enCadenas: (n, total) => `At ${n} of ${total} chains`,
+    precioEn: (precio, cadena) => `${precio} at ${cadena}`,
+    cargarMas: 'Load more',
+    cargandoMas: 'Loading more products…',
+    masError: (error) => `Couldn't load more products: ${error}.`,
+  },
+
+  filtros: {
+    titulo: 'Filters',
+    borrar: 'Clear',
+    ordenarPor: 'Sort by',
+    ordenes: { unidad: 'Price per litre or kilo', precio: 'Price', bajada: 'Recent price drop' },
+    cadenas: 'Chains',
+    minimoUna: 'Tick at least one chain',
+    verResultados: 'Show results',
+  },
+
+  tabla: { cadena: 'Chain', precio: 'Price', porUnidad: 'Per unit', oferta: 'Offer' },
+
+  ficha: {
+    cargando: 'Loading prices…',
+    errorTitulo: "We couldn't load this product",
+    noExiste: {
+      titulo: "We don't have this product yet",
+      texto: "We're adding it. In the meantime, you can search for a similar one.",
+    },
+    avisarme: 'Alert me if it drops',
+    anadir: 'Add to list',
+    precioPorCadena: 'Price by chain',
+    noDisponible: 'Price not available right now',
+    sinProducto: "Doesn't stock it",
+    verHistorico: 'See history',
+    estable: (precio, desde) => `Stable price: ${precio} since ${desde}.`,
+    masBarato: 'Cheapest',
+    empateYaCompras: (n) => `Same price · you already buy ${n} here`,
+    empateEn: (n) => `Same price at ${n} chains`,
+    precioDel: (fecha) => `Price on ${fecha}`,
+    columnaProducto: 'Product',
+    sinComparar: "We don't compare this product at the other chains yet.",
+    equivalentes: 'At the other chains, the equivalent product picked by the assistant.',
+    precioEn: (cadena) => `Price at ${cadena}`,
+    compartir: (producto, precio, cadena) => `${producto}: ${precio} at ${cadena}`,
+    tendencia: (porcentaje, mes) => `${porcentaje}% less than in ${mes}`,
+    faltaPrecio: (cadena) => `${cadena} price missing`,
+    webNoResponde: "Their website isn't responding. Showing the other chains.",
+    sinPrecio: 'No current price.',
+    en: 'at',
+  },
+
+  evolucion: {
+    titulo: 'Price history',
+    cargando: 'Loading history…',
+    errorTitulo: "We couldn't load the history",
+    sinHistorialTexto: 'There is no history to show.',
+    periodos: { '6m': '6 months', '2a': '2 years' },
+    hoy: 'Today',
+    maximo: 'Highest',
+    media: (periodo) => `${capitalise(periodo)} average`,
+    sinHistorial: 'No history yet',
+    pocosPrecios: 'This product has fewer than two prices in this period.',
+    avisarBajoDe: (precio) => `Alert me if it drops below ${precio}`,
+    compartir: (producto, precio) => `${producto}: ${precio} today`,
+    grafica: (maximo, mes, hoy) => `Price chart. Highest ${maximo} in ${mes}. Today ${hoy}.`,
+  },
+
+  preguntar: {
+    titulo: 'Ask',
+    subtitulo: "Answers with today's prices. If it doesn't know, it says so.",
+    sinConexion: {
+      titulo: 'No connection',
+      texto: "We can't reach the assistant right now. Try again in a moment.",
+    },
+    vacio: {
+      titulo: 'Ask about prices, shops or your list',
+      texto: 'For example, which lactose-free milk is cheapest per litre near home.',
+    },
+    avisoIdioma: 'The assistant answers in Spanish.',
+    errorTitulo: "The assistant couldn't answer",
+    errorTexto: 'Try again in a moment.',
+    buscando: "Searching today's prices…",
+    abstenida: "I couldn't find it in today's prices.",
+    revisa: (avisos) => `Check the answer: ${avisos}`,
+    fuente: "Assistant's answer based on the catalogue prices.",
+    escribe: 'Type a question',
+    enviar: 'Send',
+  },
+
+  lista: {
+    nombre: "This week's list",
+    compartir: 'Share list',
+    lineaCompartir: (cantidad, producto, precio, cadena) =>
+      `${cantidad} × ${producto}: ${precio} at ${cadena}`,
+    totalCompartir: (total) => `Total: ${total}`,
+    verReparto: (n) => (n === 1 ? 'See what to buy at the shop' : `See the split across ${n} shops`),
+    vacia: {
+      titulo: 'Your list is empty',
+      texto: 'Add products from Search or scan their barcode in the shop.',
+    },
+    escanear: 'Scan barcode',
+    anadirProducto: 'Add product',
+    quitar: 'Remove from list',
+    menos: 'One less',
+    mas: 'One more',
+  },
+
+  resumen: {
+    vacia: 'Add products to see where your list is cheapest.',
+    buscarProductos: 'Search for products',
+    comparando: 'Comparing your list across chains…',
+    menos: (cuanto) => `, ${cuanto} less`,
+    completaEn: 'Whole list, cheapest at',
+    ninguna: 'No chain has your whole list.',
+    comparar: 'Compare list',
+  },
+
+  comparar: {
+    titulo: 'Compare basket',
+    vaciaTexto: 'Add products to compare where your list is cheapest.',
+    error: "We couldn't compare your list",
+    vistas: { unaTienda: 'One shop', repartida: 'Split' },
+    todaEn: (cadena) => `Whole list at ${cadena}`,
+    verReparto: (n) => `See the split across ${shops(n)}`,
+    verRepartoTiendas: 'See the split by shop',
+    compartir: (lista, precio, cadena) => `${lista}: ${precio} at ${cadena}`,
+    tienenToda: 'Have your whole list',
+    ninguna: 'No chain has every product.',
+    deTotal: (tiene, total) => `${tiene} of ${total}`,
+    lesFalta: 'Missing something',
+    en: (cadena) => `At ${cadena}`,
+    falta: (n) => `${n} missing`,
+    formato: (cantidad) => `${cantidad} pack`,
+    repartidaEn: (n, total) => `Split across ${shops(n)}: ${total}`,
+    repartidaAhorro: (base, ahorro, cadena) => `${base}, ${ahorro} less than at ${cadena}`,
+    repartidaEnTiendas: (n) => `Split across ${shops(n)}`,
+    ahorras: (cuanto, visitas) =>
+      `You save ${cuanto} with ${visitas === 1 ? '1 visit' : `${visitas} visits`}`,
+    todoEnUna: 'All in one shop',
+    total: 'Total',
+  },
+
+  ruta: {
+    titulo: 'Route',
+    plano: 'Route map',
+    modos: { pie: 'On foot', coche: 'By car' },
+    sinPermiso: {
+      titulo: 'Use your location to plan the route',
+      texto:
+        "It's only used to work out the route between the shops on your list. Your route isn't saved.",
+      permitir: 'Allow location',
+      abrirAjustes: 'Open settings',
+      alternativa: "Or type where you're starting from",
+    },
+    calculando: 'Working out the route…',
+    sinRuta: 'No route to plan',
+    sinRutaTexto: 'Add products to your list to see where to buy them.',
+    paradas: (n) => (n === 1 ? '1 stop' : `${n} stops`),
+    comoLlegar: (cadena) => `How to get to ${cadena}`,
+    tuListaEn: (cadena) => `Your list at ${cadena}`,
+    rutaDeTuLista: 'Your list route',
+    repartoDeTuLista: 'Your list, shop by shop',
+    tuZona: 'your area',
+    sinTiendasCerca: (zona) =>
+      `There are no shops from these chains near ${zona}: here's what to buy at each chain.`,
+    menosQueTodo: (ahorro, cadena) => `${ahorro} less than everything at ${cadena}`,
+    empezar: 'Start route',
+    unaSola: (cadena, total) => `I'd rather go to one shop: ${cadena}, ${total}`,
+  },
+
+  zona: {
+    titulo: 'My area',
+    zona: 'Area',
+    sinElegir: 'Not set',
+    intro: 'We use your area to find the nearest shop of each chain for your shopping route.',
+    usarUbicacion: 'Use my location',
+    permisoDenegado: 'Location permission denied: turn it on in your phone settings.',
+    sinPermiso: 'No location permission: choose your area by hand.',
+    elegir: 'Choose your area',
+    cambiar: 'Change area',
+    placeholder: 'Neighbourhood, town or postcode',
+    noEncontrada: (texto) => `We can't find “${texto}”. Try the postcode.`,
+    fuera: {
+      titulo: 'Barcelona shop prices',
+      texto: 'We read the prices of the Barcelona online shops. In your area they may be a little different.',
+    },
+    distancia: 'How far',
+    masCercana: 'Nearest shop of each chain',
+    sinTiendas: (km) => `No shops within ${km} km`,
+    sinDireccion: 'Address not available',
+    privacidad: 'Your location never leaves your phone.',
+    tiendasOsm: (atribucion) => `Shops: ${atribucion}`,
+  },
+
+  cuenta: {
+    crear: 'Create account',
+    tuCompra: 'Your shopping',
+    tiendasFavoritas: 'Favourite shops',
+    activos: (n) => `${n} active`,
+    preferencias: 'Preferences',
+    privacidad: 'Privacy and data',
+    privacidadM3: 'Usage data and location permissions',
+    sesion: 'Session',
+    cerrarSesion: 'Sign out',
+    pie: 'SuperAhorro 1.0 · prices from 5 Barcelona chains, every morning',
+  },
+
+  avisos: {
+    titulo: 'Price drop alerts',
+    notificaciones: {
+      titulo: 'Notifications are turned off',
+      texto: 'Without them, alerts only show when you open the app.',
+      textoM3:
+        'Without them, alerts only show when you open the app. Turn them on in Android settings.',
+    },
+    activar: 'Turn on',
+    abrirAjustes: 'Open settings',
+    cuandoBaje: 'Alert me when it drops below',
+    ninguno: "You don't have any price drop alerts yet.",
+    porDebajo: (precio) => `Below ${precio}`,
+    resumen: 'Summary',
+    resumenLunes: 'Price drop summary on Mondays',
+    resumenM3: { titulo: 'Price drop summary', detalle: 'Mondays at 9:00' },
+  },
+
+  apariencia: {
+    titulo: 'Appearance',
+    tema: 'Theme',
+    larga: { auto: 'Automatic (same as system)', light: 'Light', dark: 'Dark' },
+    corta: { auto: 'Automatic', light: 'Light', dark: 'Dark' },
+    autoM3: "Follows Android's dark theme",
+    nota: 'Automatic follows the light or dark mode on your phone.',
+    notaM3: 'Chain colours and prices keep their contrast in both themes.',
+  },
+
+  idioma: {
+    titulo: 'Language',
+    automatico: 'Automatic',
+    automaticoDetalle: (idioma) => `Same as your phone: ${idioma}`,
+    nota: "Product names and the assistant's answers come in Spanish.",
+  },
+
+  noEncontrada: {
+    titulo: 'Page not found',
+    cabecera: "We can't find this page",
+    texto: (ruta) =>
+      `The address “${ruta}” doesn't exist or is no longer available. The link may be old or mistyped.`,
+    inicio: 'Go to home',
+    buscar: 'Or search for a product',
+  },
+};

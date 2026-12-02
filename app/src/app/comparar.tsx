@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { ResumenCesta } from '@/api/adaptadores';
-import { pistaError } from '@/api/http';
+import { textoError } from '@/api/http';
 import { Boton } from '@/components/boton';
 import { BotonCompartir } from '@/components/boton-compartir';
 import { CabeceraSeccion } from '@/components/cabecera-seccion';
@@ -15,17 +15,21 @@ import { PantallaDetalle } from '@/components/pantalla-detalle';
 import { ThemedText } from '@/components/themed-text';
 import { CompararWeb } from '@/components/web/comparar-web';
 import { textoFalta, textoRepartida, useCesta } from '@/data/cesta';
-import { nombreLista, type ProductoLista } from '@/data/datos-ejemplo';
+import { type ProductoLista } from '@/data/datos-ejemplo';
 import { useCompletarFotos } from '@/data/estado-lista';
+import { useDistancias } from '@/data/ruta';
 import { useEscritorio } from '@/hooks/use-web';
-import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
+import { useT } from '@/i18n';
+import { formatoDistancia } from '@/utils/distancia';
+import { formatoPrecio, nombreCadena } from '@/utils/formato';
 
-const vistas = ['En una tienda', 'Repartida'] as const;
+const vistas = ['unaTienda', 'repartida'] as const;
 
 /** E2 · Comparar cesta (W4 en la web ancha) */
 export default function Comparar() {
   const cesta = useCesta();
   const escritorio = useEscritorio();
+  const t = useT();
   // Si se entra directo a Comparar sin pasar por Mi lista, también se buscan las fotos que falten.
   useCompletarFotos(cesta.lista);
 
@@ -34,18 +38,18 @@ export default function Comparar() {
       <PantallaDetalle>
         {cesta.lista.length === 0 ? (
           <EstadoVacio
-            titulo="Tu lista está vacía"
-            texto="Añade productos para comparar dónde sale más barata."
-            accion={{ etiqueta: 'Buscar productos', onPress: () => router.push('/screens/buscar') }}
+            titulo={t.lista.vacia.titulo}
+            texto={t.comparar.vaciaTexto}
+            accion={{ etiqueta: t.resumen.buscarProductos, onPress: () => router.push('/screens/buscar') }}
           />
         ) : cesta.estado === 'error' ? (
           <EstadoVacio
-            titulo="No hemos podido comparar la lista"
-            texto={`${cesta.mensaje}. ${pistaError}`}
-            accion={{ etiqueta: 'Reintentar', onPress: cesta.reintentar }}
+            titulo={t.comparar.error}
+            texto={`${textoError(t, cesta.mensaje)}. ${t.errores.pista}`}
+            accion={{ etiqueta: t.comun.reintentar, onPress: cesta.reintentar }}
           />
         ) : (
-          <ThemedText type="pie">Comparando la lista en las cadenas…</ThemedText>
+          <ThemedText type="pie">{t.resumen.comparando}</ThemedText>
         )}
       </PantallaDetalle>
     );
@@ -59,22 +63,29 @@ export default function Comparar() {
 }
 
 function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: ProductoLista[] }) {
-  const [vista, setVista] = useState<(typeof vistas)[number]>('En una tienda');
+  const [vista, setVista] = useState<(typeof vistas)[number]>('unaTienda');
+  const t = useT();
   const { completas, incompletas, repartida, productos } = resumen;
   const mejor = completas[0];
   const nombre = (id: string) => lista.find((p) => p.id === id)?.nombre ?? id;
+  // «a 650 m» hasta la tienda más cercana de cada cadena desde Mi zona (si hay zona).
+  const distancias = useDistancias();
+  const distanciaA = (cadena: string) => {
+    const d = distancias.get(cadena);
+    return d === undefined ? undefined : t.comun.a(formatoDistancia(d));
+  };
 
   return (
     <PantallaDetalle
       pie={
-        vista === 'En una tienda' && mejor ? (
+        vista === 'unaTienda' && mejor ? (
           <Boton
-            etiqueta={`Toda la lista en ${nombreCadena(mejor.cadena)}`}
+            etiqueta={t.comparar.todaEn(nombreCadena(mejor.cadena))}
             onPress={() => router.push({ pathname: '/ruta', params: { cadena: mejor.cadena } })}
           />
         ) : (
           <Boton
-            etiqueta={`Ver el reparto por las ${plural(repartida.tiendas.length, 'tienda')}`}
+            etiqueta={t.comparar.verReparto(repartida.tiendas.length)}
             onPress={() => router.push('/ruta')}
           />
         )
@@ -84,44 +95,54 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
           options={{
             headerRight: () => (
               <BotonCompartir
-                mensaje={`${nombreLista}: ${formatoPrecio(mejor.total)} en ${nombreCadena(mejor.cadena)}`}
+                mensaje={t.comparar.compartir(
+                  t.lista.nombre,
+                  formatoPrecio(mejor.total),
+                  nombreCadena(mejor.cadena),
+                )}
               />
             ),
           }}
         />
       )}
 
-      <ControlSegmentado opciones={vistas} seleccionada={vista} onCambiar={setVista} />
+      <ControlSegmentado
+        opciones={vistas}
+        etiquetas={t.comparar.vistas}
+        seleccionada={vista}
+        onCambiar={setVista}
+      />
 
-      {vista === 'En una tienda' ? (
+      {vista === 'unaTienda' ? (
         <>
           <View>
-            <CabeceraSeccion titulo="Tienen toda tu lista" />
-            {completas.length === 0 && (
-              <ThemedText type="pie">Ninguna cadena tiene todos los productos.</ThemedText>
-            )}
+            <CabeceraSeccion titulo={t.comparar.tienenToda} />
+            {completas.length === 0 && <ThemedText type="pie">{t.comparar.ninguna}</ThemedText>}
             {completas.map((fila, i) => (
               <FilaPrecio
                 key={fila.cadena}
                 cadena={fila.cadena}
                 mejor={i === 0}
-                detalle={`${fila.tiene} de ${productos}`}
+                detalle={[t.comparar.deTotal(fila.tiene, productos), distanciaA(fila.cadena)]
+                  .filter(Boolean)
+                  .join(' · ')}
                 valor={formatoPrecio(fila.total)}
-                nota={i === 0 ? 'Más barato' : `+${formatoPrecio(fila.diferencia)}`}
+                nota={i === 0 ? t.ficha.masBarato : `+${formatoPrecio(fila.diferencia)}`}
               />
             ))}
           </View>
 
           {incompletas.length > 0 && (
             <View>
-              <CabeceraSeccion titulo="Les falta algo" />
+              <CabeceraSeccion titulo={t.comparar.lesFalta} />
               {incompletas.map((fila) => (
                 <FilaPrecio
                   key={fila.cadena}
                   apagada
                   cadena={fila.cadena}
-                  valor={`${fila.tiene} de ${productos}`}
-                  nota={`${formatoPrecio(fila.total)} · ${textoFalta(fila.falta.length)}`}
+                  detalle={distanciaA(fila.cadena)}
+                  valor={t.comparar.deTotal(fila.tiene, productos)}
+                  nota={`${formatoPrecio(fila.total)} · ${textoFalta(t, fila.falta.length)}`}
                 />
               ))}
             </View>
@@ -129,12 +150,12 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
 
           {mejor && (
             <View>
-              <CabeceraSeccion titulo={`En ${nombreCadena(mejor.cadena)}`} />
+              <CabeceraSeccion titulo={t.comparar.en(nombreCadena(mejor.cadena))} />
               {Object.entries(mejor.precios).map(([id, precio]) => (
                 <FilaDato
                   key={id}
                   etiqueta={mejor.productos[id] ?? nombre(id)}
-                  detalle={mejor.formatos[id]}
+                  detalle={mejor.formatos[id] && t.comparar.formato(mejor.formatos[id])}
                   valor={precio}
                 />
               ))}
@@ -143,15 +164,15 @@ function CompararMovil({ resumen, lista }: { resumen: ResumenCesta; lista: Produ
         </>
       ) : (
         <>
-          <ThemedText type="pie">{textoRepartida(resumen)}</ThemedText>
-          {repartida.tiendas.map((t) => (
-            <View key={t.cadena}>
-              <CabeceraSeccion titulo={`En ${nombreCadena(t.cadena)}`} />
-              {Object.entries(t.precios).map(([id, precio]) => (
+          <ThemedText type="pie">{textoRepartida(t, resumen)}</ThemedText>
+          {repartida.tiendas.map((tienda) => (
+            <View key={tienda.cadena}>
+              <CabeceraSeccion titulo={t.comparar.en(nombreCadena(tienda.cadena))} />
+              {Object.entries(tienda.precios).map(([id, precio]) => (
                 <FilaDato
                   key={id}
-                  etiqueta={t.productos[id] ?? nombre(id)}
-                  detalle={t.formatos[id]}
+                  etiqueta={tienda.productos[id] ?? nombre(id)}
+                  detalle={tienda.formatos[id] && t.comparar.formato(tienda.formatos[id])}
                   valor={precio}
                 />
               ))}

@@ -8,6 +8,7 @@ import { Platform, View } from 'react-native';
 import { MenuWeb } from '@/components/web/menu-web';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useLangDocumento, useT } from '@/i18n';
 import { hapticaCambio } from '@/utils/haptica';
 
 SplashScreen.preventAutoHideAsync();
@@ -34,6 +35,8 @@ export default function RootLayout() {
   const scheme = useColorScheme();
   const colors = Colors[scheme];
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const t = useT();
+  useLangDocumento();
 
   const [fontsLoaded, fontError] = useFonts({
     [Fonts.serif]: require('@/assets/fonts/SourceSerif4_500Medium.ttf'),
@@ -99,12 +102,12 @@ export default function RootLayout() {
             headerShadowVisible: false,
             contentStyle: { backgroundColor: colors.background },
           }}>
-          <Stack.Screen name="screens" options={{ headerShown: false, title: 'Inicio' }} />
+          <Stack.Screen name="screens" options={{ headerShown: false, title: t.pestanas.inicio }} />
           <Stack.Screen name="index" options={{ headerShown: false }} />
 
           {/* A · Acceso */}
           <Stack.Screen name="bienvenida" options={{ headerShown: false }} />
-          <Stack.Screen name="crear-cuenta" options={{ title: '', headerBackTitle: 'Atrás' }} />
+          <Stack.Screen name="crear-cuenta" options={{ title: '', headerBackTitle: t.comun.atras }} />
 
           {/* B · Búsqueda */}
           <Stack.Screen name="filtros" options={{ headerShown: false, presentation: 'modal' }} />
@@ -113,19 +116,21 @@ export default function RootLayout() {
           <Stack.Screen name="producto/[id]/index" options={{ title: '' }} />
           <Stack.Screen
             name="producto/[id]/evolucion"
-            options={{ title: 'Evolución del precio' }}
+            options={{ title: t.evolucion.titulo }}
           />
 
           {/* D · Preguntar */}
-          <Stack.Screen name="preguntar" options={{ title: 'Preguntar' }} />
+          <Stack.Screen name="preguntar" options={{ title: t.preguntar.titulo }} />
 
           {/* E y F · Lista, cesta y ruta */}
-          <Stack.Screen name="comparar" options={{ title: 'Comparar cesta' }} />
+          <Stack.Screen name="comparar" options={{ title: t.comparar.titulo }} />
           <Stack.Screen name="ruta" options={{ headerShown: false }} />
 
           {/* G · Cuenta */}
-          <Stack.Screen name="avisos" options={{ title: 'Avisos de bajada' }} />
-          <Stack.Screen name="apariencia" options={{ title: 'Apariencia' }} />
+          <Stack.Screen name="avisos" options={{ title: t.avisos.titulo }} />
+          <Stack.Screen name="apariencia" options={{ title: t.apariencia.titulo }} />
+          <Stack.Screen name="mi-zona" options={{ title: t.zona.titulo }} />
+          <Stack.Screen name="idioma" options={{ title: t.idioma.titulo }} />
         </Stack>
         {web && <MenuWeb />}
       </View>

@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAltoMenuWeb } from '@/hooks/use-web';
+import { useT } from '@/i18n';
 
 /**
  * 404: cualquier dirección que no es una pantalla de la app (un enlace viejo, una URL mal
@@ -17,6 +18,7 @@ export default function NoEncontrada() {
   const insets = useSafeAreaInsets();
   const altoMenuWeb = useAltoMenuWeb();
   const ruta = usePathname();
+  const t = useT();
 
   return (
     <View
@@ -24,20 +26,20 @@ export default function NoEncontrada() {
         styles.raiz,
         { backgroundColor: theme.background, paddingTop: insets.top + altoMenuWeb + Spacing.five },
       ]}>
-      <Stack.Screen options={{ title: 'Página no encontrada' }} />
+      <Stack.Screen options={{ title: t.noEncontrada.titulo }} />
       <View style={styles.columna}>
         <ThemedText type="pie">Error 404</ThemedText>
         <EstadoVacio
-          titulo="No encontramos esta página"
-          texto={`La dirección «${ruta}» no existe o ya no está disponible. Puede que el enlace sea antiguo o esté mal escrito.`}
-          accion={{ etiqueta: 'Ir al inicio', onPress: () => router.replace('/'), principal: true }}
+          titulo={t.noEncontrada.cabecera}
+          texto={t.noEncontrada.texto(ruta)}
+          accion={{ etiqueta: t.noEncontrada.inicio, onPress: () => router.replace('/'), principal: true }}
         />
         <Pressable
           accessibilityRole="link"
           onPress={() => router.replace('/screens/buscar')}
           style={styles.enlace}>
           <ThemedText type="cuerpo15" themeColor="link" style={styles.subrayado}>
-            O busca un producto
+            {t.noEncontrada.buscar}
           </ThemedText>
         </Pressable>
       </View>

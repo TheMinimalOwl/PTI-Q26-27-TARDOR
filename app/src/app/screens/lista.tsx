@@ -9,13 +9,14 @@ import { Icono } from '@/components/icono';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useCesta } from '@/data/cesta';
-import { listaVacia, nombreLista } from '@/data/datos-ejemplo';
 import { cambiarCantidad, useCompletarFotos } from '@/data/estado-lista';
-import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
+import { useT } from '@/i18n';
+import { formatoPrecio, nombreCadena } from '@/utils/formato';
 
 /** E1 · Lista (con E3 lista vacía) */
 export default function Lista() {
   const cesta = useCesta();
+  const t = useT();
   const productos = cesta.lista;
   useCompletarFotos(productos);
   const vacia = productos.length === 0;
@@ -26,20 +27,19 @@ export default function Lista() {
   const compartir = () =>
     Share.share({
       message: [
-        nombreLista,
-        ...productos.map(
-          (p) =>
-            `${p.cantidad} × ${p.nombre}: ${formatoPrecio(p.precio)} en ${nombreCadena(p.cadena)}`,
+        t.lista.nombre,
+        ...productos.map((p) =>
+          t.lista.lineaCompartir(p.cantidad, p.nombre, formatoPrecio(p.precio), nombreCadena(p.cadena)),
         ),
-        `Total: ${formatoPrecio(total)}`,
+        t.lista.totalCompartir(formatoPrecio(total)),
       ].join('\n'),
     });
 
   return (
     <ContenedorPestana
-      titulo="Lista"
-      subtitulo={vacia ? undefined : `${nombreLista} · ${plural(productos.length, 'producto')}`}
-      accion={{ icono: 'compartir', etiqueta: 'Compartir lista', onPress: compartir }}
+      titulo={t.pestanas.lista}
+      subtitulo={vacia ? undefined : `${t.lista.nombre} · ${t.comun.productos(productos.length)}`}
+      accion={{ icono: 'compartir', etiqueta: t.lista.compartir, onPress: compartir }}
       pie={
         vacia ? undefined : (
           <View style={styles.total}>
@@ -53,14 +53,12 @@ export default function Lista() {
                   hitSlop={8}
                   onPress={() => router.push('/ruta')}>
                   <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-                    {repartida.tiendas.length === 1
-                      ? 'Ver qué comprar en la tienda'
-                      : `Ver el reparto por las ${repartida.tiendas.length} tiendas`}
+                    {t.lista.verReparto(repartida.tiendas.length)}
                   </ThemedText>
                 </Pressable>
               )}
             </View>
-            <Boton etiqueta="Comparar cesta" onPress={() => router.push('/comparar')} />
+            <Boton etiqueta={t.comparar.titulo} onPress={() => router.push('/comparar')} />
           </View>
         )
       }>
@@ -69,10 +67,10 @@ export default function Lista() {
       {vacia ? (
         // El escáner necesita expo-camera; mientras, el botón abre Buscar.
         <EstadoVacio
-          titulo={listaVacia.titulo}
-          texto={listaVacia.texto}
+          titulo={t.lista.vacia.titulo}
+          texto={t.lista.vacia.texto}
           accion={{
-            etiqueta: 'Escanear código de barras',
+            etiqueta: t.lista.escanear,
             onPress: () => router.push('/screens/buscar'),
           }}
         />
@@ -91,7 +89,7 @@ export default function Lista() {
             style={styles.anadir}>
             <Icono nombre="mas" size={20} themeColor="link" />
             <ThemedText type="cuerpo15Medio" themeColor="link">
-              Añadir producto
+              {t.lista.anadirProducto}
             </ThemedText>
           </Pressable>
         </>

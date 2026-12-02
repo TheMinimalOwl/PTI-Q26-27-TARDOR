@@ -33,6 +33,7 @@ const simbolos = {
   info: { ios: 'info.circle', android: 'info', web: 'info' },
   reloj: { ios: 'clock', android: 'schedule', web: 'schedule' },
   nube: { ios: 'icloud', android: 'cloud', web: 'cloud' },
+  idioma: { ios: 'globe', android: 'language', web: 'language' },
   cuenta: { ios: 'person', android: 'person', web: 'person' },
   sol: { ios: 'sun.max', android: 'light_mode', web: 'light_mode' },
   lista: { ios: 'checklist', android: 'checklist', web: 'checklist' },

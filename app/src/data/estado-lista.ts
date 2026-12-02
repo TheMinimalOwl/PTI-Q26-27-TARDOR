@@ -10,9 +10,12 @@ import { type ProductoLista } from '@/data/datos-ejemplo';
  * no conoce: se quitan al cargar (solo quedan los de la API, con id numérico).
  */
 const lista = crearAlmacen<ProductoLista[]>([], 'sa.lista');
-if (lista.get().some((p) => !esIdApi(p.id))) {
-  lista.set((actual) => actual.filter((p) => esIdApi(p.id)));
-}
+// Tras leer lo guardado (en el móvil llega más tarde, de AsyncStorage).
+lista.cargado.then(() => {
+  if (lista.get().some((p) => !esIdApi(p.id))) {
+    lista.set((actual) => actual.filter((p) => esIdApi(p.id)));
+  }
+});
 
 export const useLista = lista.use;
 
@@ -74,9 +77,15 @@ export function cambiarCantidad(id: string, cantidad: number) {
   );
 }
 
+/** Ids cuya ficha se está pidiendo para completar la foto (compartido entre pantallas). */
+const fotosPedidas = new Set<string>();
+
 /**
  * Los productos de la API guardados antes de que hubiera fotos no la tienen: se pide su ficha
- * una vez y se guarda (`''` si no tiene, para no volver a pedirla). Los de prueba no tienen.
+ * una vez y se guarda (`''` si no tiene, para no volver a pedirla).
+ * Una sola petición por producto aunque Lista y Comparar estén montadas a la vez, y sin cancelar:
+ * la foto va al almacén global, así que puede llegar aunque la pantalla ya no esté. Si falla, se
+ * reintenta la próxima vez que se abra la pantalla.
  */
 export function useCompletarFotos(productos: ProductoLista[]) {
   const pendientes = productos
@@ -85,16 +94,19 @@ export function useCompletarFotos(productos: ProductoLista[]) {
     .join(',');
   useEffect(() => {
     if (!pendientes) return;
-    const control = new AbortController();
     for (const id of pendientes.split(',')) {
-      api.producto(id, control.signal).then(
-        (detalle) => guardarFoto(id, detalle.image ?? ''),
-        () => {
-          // Sin red o producto borrado: se reintentará la próxima vez que se abra la lista.
-        },
-      );
+      if (fotosPedidas.has(id)) continue;
+      fotosPedidas.add(id);
+      api
+        .producto(id)
+        .then(
+          (detalle) => guardarFoto(id, detalle.image ?? ''),
+          () => {
+            // Sin red o producto borrado: se reintentará la próxima vez que se abra la pantalla.
+          },
+        )
+        .finally(() => fotosPedidas.delete(id));
     }
-    return () => control.abort();
   }, [pendientes]);
 }
 

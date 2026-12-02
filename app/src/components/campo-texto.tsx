@@ -5,11 +5,13 @@ import { Icono } from '@/components/icono';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, SinContornoWeb, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 type Props = Omit<TextInputProps, 'style'> & { etiqueta: string; contrasena?: boolean };
 
 export function CampoTexto({ etiqueta, contrasena, ...entrada }: Props) {
   const theme = useTheme();
+  const t = useT();
   const [oculta, setOculta] = useState(true);
   const [foco, setFoco] = useState(false);
 
@@ -35,7 +37,7 @@ export function CampoTexto({ etiqueta, contrasena, ...entrada }: Props) {
         />
         {contrasena && (
           <Pressable
-            accessibilityLabel={oculta ? 'Mostrar contraseña' : 'Ocultar contraseña'}
+            accessibilityLabel={oculta ? t.crearCuenta.mostrar : t.crearCuenta.ocultar}
             hitSlop={12}
             onPress={() => setOculta((o) => !o)}>
             <Icono nombre={oculta ? 'ojo' : 'ojoTachado'} size={22} themeColor="textSecondary" />

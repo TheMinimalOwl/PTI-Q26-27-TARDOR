@@ -7,30 +7,33 @@ import { ResumenLista } from '@/components/resumen-lista';
 import { ThemedText } from '@/components/themed-text';
 import { PaginaWeb } from '@/components/web/pagina-web';
 import { Cadenas, Spacing } from '@/constants/theme';
-import { inicio } from '@/data/datos-ejemplo';
+import { useZona } from '@/data/estado-zona';
+import { useT } from '@/i18n';
 import { enumerar } from '@/utils/formato';
 
 /** W1 · Inicio a 1440: buscador grande y resumen de la lista. Las bajadas de la semana eran de
  * los datos de prueba (la API aún no las calcula) y se han quitado. */
 export function InicioWeb() {
+  const t = useT();
+  const { zona } = useZona();
   return (
     <PaginaWeb>
       <View style={styles.cabecera}>
         <View style={styles.buscar}>
-          <ThemedText type="display">{inicio.tituloWeb}</ThemedText>
+          <ThemedText type="display">{t.inicio.tituloWeb(zona?.nombre)}</ThemedText>
           <ThemedText type="cuerpo" themeColor="textSecondary">
-            {`Leídos cada mañana en ${Cadenas.length} cadenas: ${enumerar(Cadenas.map((c) => c.nombre))}.`}
+            {t.inicio.leidos(Cadenas.length, enumerar(Cadenas.map((c) => c.nombre), t.comun.y))}
           </ThemedText>
           <View style={styles.aire} />
           <CampoIrABuscar />
           <View style={styles.preguntar}>
             <Icono nombre="preguntar" size={20} themeColor="textSecondary" />
             <ThemedText type="cuerpo15" themeColor="textSecondary">
-              ¿Tienes una duda?
+              {t.inicio.duda}
             </ThemedText>
             <Pressable accessibilityRole="link" onPress={() => router.push('/preguntar')}>
               <ThemedText type="cuerpo15" themeColor="link" style={styles.subrayado}>
-                Pregunta, por ejemplo, dónde sale más barata tu lista
+                {t.inicio.preguntaEjemplo}
               </ThemedText>
             </Pressable>
           </View>
