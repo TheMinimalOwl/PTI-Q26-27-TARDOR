@@ -191,6 +191,45 @@ def test_lista_usa_el_tamano_de_la_etiqueta(client):
     assert (line["packs"], line["subtotal"]) == (3, 6.63)
 
 
+def test_busqueda_prioriza_el_nombre_que_empieza_por_la_consulta(client):
+    # A les dades reals, «leche» surt en més productes en kg (natillas, formatges, pa de
+    # llet…) que en litres, i abans la unitat principal era kg: la llet no sortia. Ara la
+    # unitat es tria entre els que es diuen «Leche …», i dins d'una unitat van primer els
+    # més rellevants encara que siguin més cars.
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def item(pid, name, unit, total):
+        return NormalizedItem(
+            id=pid, name=name, category="Lácteos", size="1", size_format=unit, unit=unit,
+            total=Decimal(total), unit_price=Decimal(total), unit_src="fuente", url="",
+        )
+
+    with SessionLocal() as session, session.begin():
+        upsert_batch(session, Batch(chain="mercadona", ts=datetime.now(timezone.utc), items=[
+            item("test-natillas", "Natillas de leche", "kg", "0.10"),
+            item("test-queso", "Queso de leche cruda", "kg", "0.11"),
+            item("test-pan", "Pan de leche", "kg", "0.12"),
+            item("test-salsa", "Salsa lechera", "kg", "0.13"),
+            item("test-batido", "Batido con leche", "l", "0.05"),
+        ]))
+    cache.invalidate()
+
+    page = client.get("/products/search", params={"q": "leche"}).json()
+    assert page["unit"] == "l"  # 4 «Leche entera» (una per cadena) en l, 0 en kg
+    names = [i["name"] for i in page["items"]]
+    assert names[:4] == ["Leche entera pack 6 x 1 L"] * 4
+    assert names[4] == "Batido con leche"  # més barat, però no comença per «leche»
+    assert names[-1] == "Salsa lechera"  # kg i només tros de paraula
+
+    res = _optimize(client, [{"q": "leche"}], chains=["mercadona"])
+    assert res["baskets"][0]["lines"][0]["product"]["unit"] == "l"
+
+
 def test_ejemplos_de_swagger_funcionan(client):
     # Els exemples del desplegable de /docs han de donar un preu final amb les dades de demo.
     from app.main import LIST_EXAMPLES
@@ -286,3 +325,167 @@ def test_vector_filtros(client, embeddings):
 def test_vector_dimension_incorrecta(client):
     res = _vsearch(client, [0.1, 0.2, 0.3])
     assert res.status_code == 422
+
+
+def test_foto_se_guarda_y_no_se_borra_con_un_lote_sin_foto(client):
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def lote(image):
+        item = NormalizedItem(
+            id="test-foto", name="Galletas con foto", category="Galletas", size="1", size_format="kg",
+            unit="kg", total=Decimal("2"), unit_price=Decimal("2"), unit_src="fuente", url="",
+            image=image,
+        )
+        with SessionLocal() as session, session.begin():
+            upsert_batch(session, Batch(chain="mercadona", ts=datetime.now(timezone.utc), items=[item]))
+        cache.invalidate()
+        return client.get("/products/search", params={"q": "galletas con foto"}).json()["items"][0]
+
+    # La BD de proves es reutilitza entre execucions: es comença sense aquest producte.
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM prices WHERE product_id IN "
+                          "(SELECT id FROM products WHERE source_id = 'test-foto')"))
+        conn.execute(text("DELETE FROM products WHERE source_id = 'test-foto'"))
+
+    assert lote("")["image"] is None
+    assert lote("https://img/galletas.jpg")["image"] == "https://img/galletas.jpg"
+    assert lote("")["image"] == "https://img/galletas.jpg"  # un lot sense foto no l'esborra
+
+
+def test_producto_fuera_de_catalogo_no_sale(client):
+    # Sense cap preu dels últims 7 dies (CATALOG_DAYS) ja no és al catàleg de la cadena: no
+    # surt a la cerca ni a la llista, però la fitxa per id continua accessible.
+    from datetime import datetime, timedelta, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def lote(pid, name, dias):
+        item = NormalizedItem(
+            id=pid, name=name, category="Galletas", size="1", size_format="kg", unit="kg",
+            total=Decimal("1"), unit_price=Decimal("1"), unit_src="fuente", url="",
+        )
+        ts = datetime.now(timezone.utc) - timedelta(days=dias)
+        with SessionLocal() as session, session.begin():
+            upsert_batch(session, Batch(chain="mercadona", ts=ts, items=[item]))
+
+    lote("test-descatalogada", "Galleta descatalogada", 20)
+    lote("test-vigente", "Galleta vigente", 3)
+    cache.invalidate()
+
+    names = [i["name"] for i in client.get("/products/search", params={"q": "galleta"}).json()["items"]]
+    assert "Galleta vigente" in names and "Galleta descatalogada" not in names
+
+    res = _optimize(client, [{"q": "galleta descatalogada"}], chains=["mercadona"])
+    assert res["combined"]["missing"] == ["galleta descatalogada"]
+
+    from app.db import engine
+    with engine.connect() as conn:
+        pid = conn.execute(text("SELECT id FROM products WHERE source_id = 'test-descatalogada'")).scalar()
+    assert client.get(f"/products/{pid}").status_code == 200
+
+
+def test_singular_y_plural_por_la_raiz_en_espanol(client):
+    # Consum i Caprabo diuen «Huevo L»; Mercadona, «Huevos grandes L». Abans «huevos» (text
+    # literal) no trobava «Huevo». Ara es busca també el singular i el plural, però sense
+    # prefixos ni arrels: «leche» no ha de trobar «Lechuga» ni «Lecho vegetal» (l'arrel de
+    # PostgreSQL de totes dues és «lech»).
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def item(pid, name, unit, total):
+        return NormalizedItem(
+            id=pid, name=name, category="Huevos", size="12", size_format="ud", unit=unit,
+            total=Decimal(total), unit_price=Decimal(total) / 12, unit_src="fuente", url="",
+        )
+
+    def limpiar():
+        # La BD de proves es reutilitza: aquests productes canviarien la cistella d'altres proves.
+        with engine.begin() as conn:
+            ids = "(SELECT id FROM products WHERE source_id IN ('test-huevo-l', 'test-lechuga', 'test-lecho'))"
+            conn.execute(text(f"DELETE FROM prices WHERE product_id IN {ids}"))
+            conn.execute(text("DELETE FROM products WHERE source_id IN ('test-huevo-l', 'test-lechuga', 'test-lecho')"))
+        cache.invalidate()
+
+    limpiar()
+    with SessionLocal() as session, session.begin():
+        upsert_batch(session, Batch(chain="carrefour", ts=datetime.now(timezone.utc), items=[
+            item("test-huevo-l", "Huevo L 12UD", "ud", "2.40"),
+            item("test-lechuga", "Lechuga iceberg", "ud", "0.90"),
+            item("test-lecho", "Lecho vegetal mascotas", "ud", "0.10"),
+        ]))
+    cache.invalidate()
+    try:
+        _comprobar_raiz(client)
+    finally:
+        limpiar()
+
+
+def _comprobar_raiz(client):
+    page = client.get("/products/search", params={"q": "huevos", "chain": "carrefour"}).json()
+    assert "Huevo L 12UD" in [i["name"] for i in page["items"]]
+    assert page["items"][0]["name"] == "Huevo L 12UD"  # comença per la mateixa arrel: rellevància 0
+
+    leches = [i["name"] for i in client.get("/products/search", params={"q": "leches"}).json()["items"]]
+    assert "Leche entera pack 6 x 1 L" in leches
+    leche = [i["name"] for i in client.get("/products/search", params={"q": "leche"}).json()["items"]]
+    assert "Lechuga iceberg" not in leche
+    assert "Lecho vegetal mascotas" not in leche
+    # mentre s'escriu, el tros de paraula continua trobant: «lech» → «Leche…»
+    assert client.get("/products/search", params={"q": "lech"}).json()["total"] > 0
+
+    res = _optimize(client, [{"q": "huevos", "amount": 12, "unit": "ud"}], chains=["carrefour"])
+    assert res["baskets"][0]["lines"][0]["product"]["name"] in ("Huevo L 12UD", "Huevos frescos L 12 unidades")
+
+
+def test_lista_prefiere_palabras_enteras_y_dice_el_tamano(client):
+    # Bonarea (dades reals): per a «leche desnatada» triava la «Leche semidesnatada» d'1,5 l
+    # (1,67 €), perquè «desnatada» hi surt com a tros de paraula i costa menys que el pack de
+    # 6. Ha de triar la desnatada, encara que només n'hi hagi en pack, i dir-ne la mida
+    # perquè l'app avisi que és un format més gran.
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app.ingest import Batch, NormalizedItem, upsert_batch
+
+    def leche(pid, name, size, total):
+        return NormalizedItem(
+            id=pid, name=name, category="Leche", size=size, size_format="l", unit="l",
+            total=Decimal(total), unit_price=Decimal(total) / Decimal(size), unit_src="fuente", url="",
+        )
+
+    ids = "('test-semi-15', 'test-desn-6')"
+
+    def limpiar():
+        with engine.begin() as conn:
+            conn.execute(text(f"DELETE FROM prices WHERE product_id IN (SELECT id FROM products WHERE source_id IN {ids})"))
+            conn.execute(text(f"DELETE FROM products WHERE source_id IN {ids}"))
+        cache.invalidate()
+
+    limpiar()
+    with SessionLocal() as session, session.begin():
+        upsert_batch(session, Batch(chain="alcampo", ts=datetime.now(timezone.utc), items=[
+            leche("test-semi-15", "Leche semidesnatada botella", "1.5", "1.67"),
+            leche("test-desn-6", "Leche desnatada paq. de 6 brics", "6", "4.86"),
+        ]))
+    cache.invalidate()
+    try:
+        res = _optimize(client, [{"q": "leche desnatada", "amount": 1, "unit": "l"}], chains=["alcampo"])
+        line = res["baskets"][0]["lines"][0]
+        assert line["product"]["name"] == "Leche desnatada paq. de 6 brics"
+        assert (line["packs"], line["pack_size"], line["subtotal"]) == (1, 6, 4.86)
+    finally:
+        limpiar()

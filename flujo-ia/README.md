@@ -66,6 +66,8 @@ Todo se cambia por variable de entorno, sin tocar codigo:
 | `GEMINI_API_KEY` | — | Clave de AI Studio (la cuenta de la uni da mas cuota) |
 | `RAG_TOP_K` | `5` | Productos recuperados por consulta |
 | `RAG_CACHE_DIR` | `./.cache` | Donde van el indice y los modelos |
+| `RAG_EMBED_API_KEY` | — | Clave compartida con API/BD para `POST /embed` (cabecera `X-API-Key`). Sin ella, `/embed` responde 503 |
+| `RAG_EMBED_MAX_TEXTS` | `256` | Maximo de textos por peticion a `/embed` |
 
 ## El LLM es opcional
 
@@ -87,11 +89,29 @@ la app:
 | `POST /ask` | Pregunta en lenguaje natural. Devuelve **JSON validado contra un JSON Schema**, con guardrails (citas validas, cifras del contexto, abstension) |
 | `POST /ask/stream` | Lo mismo en **streaming por SSE** (`fuentes`, `token`, `fin`) |
 | `POST /equiv` | Equivalencia entre cadenas: el equivalente de un producto en otra cadena |
+| `POST /embed` | Embeddings e5-small (384 dim) para `products.embedding` y las preguntas del MCP. Requiere `X-API-Key` |
 
 ```bash
 curl -s localhost:8080/ask -H 'Content-Type: application/json' \
   -d '{"question":"¿cual es el aceite de oliva mas barato por litro?"}' | python3 -m json.tool
 ```
+
+### `POST /embed` (contrato con API/BD)
+
+```bash
+curl -s localhost:8080/embed -H "X-API-Key: $RAG_EMBED_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"texts":["Leche entera 1 L","Pan de molde"],"kind":"passage"}'
+# -> {"embeddings": [[384 floats], [384 floats]]}   (mismo orden que texts)
+```
+
+- `kind`: `"passage"` (productos, por defecto) o `"query"` (preguntas del MCP).
+  El prefijo de e5 (`"passage: "` / `"query: "`) lo pone el servicio; si el
+  cliente ya lo manda, no se duplica.
+- Modelo fijo `e5-small`, aunque `RAG_EMBED_MODEL` sea otro: la columna
+  `products.embedding` es de 384 dim. Vectores con norma 1.
+- Errores: 401 (clave mala o ausente), 400 (cuerpo invalido), 413 (mas de
+  `RAG_EMBED_MAX_TEXTS` textos o de 2000 caracteres por texto), 503 (el
+  servicio no tiene `RAG_EMBED_API_KEY`).
 
 ## Estructura
 

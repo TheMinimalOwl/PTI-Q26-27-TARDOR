@@ -20,6 +20,8 @@ API/BD lee con su durable `api-writer` (ver [`docs/03-contratos-datos.md`](../do
 Para tener la cadena entera en la VM, `api-up.sh` despliega su parte tal cual en el mismo
 clúster (ver [API y BD en la misma VM](#api-y-bd-en-la-misma-vm-api-upsh)), y `tunnel-up.sh`
 la publica en `https://api.superahorro.app` (ver [API pública](#api-pública-tunnel-upsh)).
+El front web (la app Expo de `app/`) también corre aquí: lo despliega `web-up.sh` y sale por
+el mismo túnel en `https://superahorro.app` (ver [Front web](#front-web-web-upsh)).
 
 ## En una VM recién instalada
 
@@ -116,6 +118,7 @@ Todo lo de la ingesta vive en namespaces propios y no toca `default`:
 | `ingesta` | `Environment python`, `Function` y `Package` `normalizer`, `HTTPTrigger`, pods del pool y `normalizer-consumer` |
 | `monitoring` | Prometheus, Grafana, Pushgateway, kube-state-metrics y node-exporter |
 | `api` | **Despliegue aparte** (`api-up.sh`, del equipo de API/BD): PostgreSQL + pgvector, Redis, API (2 réplicas) y `writer` |
+| `web` | **Despliegue aparte** (`web-up.sh`): front web, nginx (2 réplicas) con la versión web de la app |
 
 Fission se instala con `defaultNamespace: ingesta`, así que solo vigila ese namespace.
 La API/BD, desplegada en el mismo clúster en su namespace `api`, no se pisa con la ingesta;
@@ -194,6 +197,36 @@ bash flujo-entrada/infra/tunnel-up.sh --down   # quitarlo
 Probado el 22/11/2026: `/health` y `/docs` responden 200 en `https://api.superahorro.app`, el
 `openapi.json` incluye `/products/search-vector`, `/products/semantic-search` y
 `/shopping-list/optimize`, y `semantic-search` devuelve resultados.
+
+## Front web (`web-up.sh`)
+
+La versión web de la app (Expo, carpeta `app/` del equipo de la app) se sirve desde el mismo
+clúster, en el namespace `web`, y se publica por el mismo Cloudflare Tunnel que la API.
+
+```bash
+bash flujo-entrada/infra/web-up.sh          # construye, despliega y comprueba (idempotente)
+bash flujo-entrada/infra/web-up.sh --down   # lo quita
+```
+
+- El código sale de `app/` si está en la copia del repo; si no, de la rama `origin/app`
+  (`APP_REF`), con `git archive`: no cambia de rama ni toca el árbol de trabajo.
+- [`web/Dockerfile`](web/Dockerfile): Node hace `expo export --platform web` y la imagen final
+  (`pti/web:dev`) es solo nginx con los ficheros estáticos. `app.json` trae
+  `web.output: "server"`, que pide un servidor Node; como la app no tiene rutas de servidor,
+  dentro de la imagen se exporta como SPA (`"single"`). `app/` no se toca.
+- [`web/web.yaml`](web/web.yaml): Deployment `web` (2 réplicas, `RollingUpdate` sin cortes),
+  Service `web` y la config de nginx en un ConfigMap. Cualquier ruta que no sea un fichero
+  (`/producto/123`, `/lista`...) devuelve `index.html` y decide el router de la app. Los JS de
+  `/_expo/` llevan hash en el nombre y se cachean un año; `index.html`, sin caché, para que un
+  despliegue nuevo se vea al recargar.
+- Gasta poco: ~16 MiB de RAM por réplica. La construcción deja ~1-2 GB de caché de Docker
+  (`node_modules`) y el disco de la VM va justo, así que el script la borra al acabar
+  (`KEEP_CACHE=1` para conservarla).
+- El front llama a `https://api.superahorro.app` y `https://rag.superahorro.app` (por defecto
+  en `app/src/api/`); la API acepta cualquier origen (CORS `*`).
+- **Hostname público**: en el panel de Cloudflare (Zero Trust > Networks > Tunnels > el túnel
+  > Public hostname) `superahorro.app` debe apuntar a `http://web.web.svc.cluster.local:80`.
+  `web-up.sh` avisa si `https://superahorro.app/` no da 200.
 
 ## Si la VM se reinicia (`autostart.sh`)
 

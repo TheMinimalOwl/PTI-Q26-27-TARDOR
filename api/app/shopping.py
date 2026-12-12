@@ -14,8 +14,8 @@ from . import repository
 from .schemas import Basket, ChainBasket, ChainOut, ListLine, OptimizedList, ShoppingListIn
 
 
-def _line(q: str, amount: Decimal | None, product, packs: int, cost: Decimal) -> ListLine:
-    return ListLine(q=q, amount=amount, packs=packs, product=product, subtotal=cost)
+def _line(q: str, amount: Decimal | None, product, packs: int, cost: Decimal, size) -> ListLine:
+    return ListLine(q=q, amount=amount, packs=packs, pack_size=size, product=product, subtotal=cost)
 
 
 def _basket(lines: list[ListLine], missing: list[str]) -> dict:
@@ -36,7 +36,7 @@ def optimize(session: Session, body: ShoppingListIn) -> OptimizedList:
         _, options = repository.cheapest_per_chain(
             session, q, item.unit, list(chains), item.amount, item.quantity
         )
-        lines = [_line(q, item.amount, product, packs, cost) for product, packs, cost in options]
+        lines = [_line(q, item.amount, *option) for option in options]
         for line in lines:
             per_chain[line.product.chain.slug].append(line)
         if lines:

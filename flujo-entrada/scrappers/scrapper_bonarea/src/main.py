@@ -27,8 +27,9 @@ from publish import DRY_RUN, publish
 
 WH = "online"
 PROVINCES = ("08", "17", "25", "43")  # Cataluna
-EXCLUDE_DEFAULT = ("Llar i jardí|Electrodomèstics|Roba, calçat i tèxtil llar|Informàtica i papereria|"
-                   "Joguines i món nadó|Bricolatge|Automoció|Material ramader")
+# Nombres de la web en castellano (client.py pide /es/).
+EXCLUDE_DEFAULT = ("Hogar y jardín|Electrodomésticos|Ropa, calzado y textil hogar|Informática y papelería|"
+                   "Juguetes y mundo bebé|Bricolaje|Automoción|Material ganadero")
 POSTAL_CODES = [c.strip() for c in os.getenv("SCRAPER_POSTAL_CODES", "08016").split(",") if c.strip()]
 DELAY = float(os.getenv("SCRAPER_DELAY", "3"))
 # Separadas por "|" (algun nombre lleva comas).

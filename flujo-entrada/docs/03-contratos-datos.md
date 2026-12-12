@@ -212,7 +212,7 @@ si un crudo no valida responde `422` (el formato de texto sigue siendo el tolera
 La línea limpia tiene exactamente este formato:
 
 ```
-{pid} | {nombre} | {total}EUR total | {up}EUR/{unidad} | {size}{size_fmt} | {cat} | {url} | ref={ref}EUR/{ref_fmt} src={origen}
+{pid} | {nombre} | {total}EUR total | {up}EUR/{unidad} | {size}{size_fmt} | {cat} | {url} | ref={ref}EUR/{ref_fmt} src={origen}[ img={foto}]
 ```
 
 - `nombre`: `display_name` con espacios colapsados (`" ".join(...split())`).
@@ -221,6 +221,19 @@ La línea limpia tiene exactamente este formato:
 - `ref` / `ref_fmt` / `src`: valor original de la fuente y su procedencia, para
   trazabilidad y depuración. Se dejan al final para no romper un parseo posicional.
 - `cat`: **solo la primera categoría** (`categories[0].name`); el resto se pierde.
+- `img={foto}` (opcional, desde el 01/12/2026): URL de la foto del producto en la web de la
+  cadena, dentro del último campo para no mover ninguna columna (un lector que no la
+  conoce la ignora). De dónde sale en cada cadena (comprobado el 01/12/2026; todas se
+  pueden mostrar desde otra web):
+  - Mercadona: `thumbnail`.
+  - Consum: la primera de `media` (`imageURL` da 404 en algunos productos).
+  - bonÀrea: `image` (nombre de fichero) → `https://images.bonarea.com/<fichero>?width=300&height=300`.
+  - Condis: con el id → `https://cdn.condis.es/fit-in/300x300/es/products/<id>.jpg` (la ruta
+    de `images` da 404).
+  - Caprabo: con el id → `https://www.capraboacasa.com/images/<id>.jpg` (200 px; la grande,
+    `<id>_x.jpg`, da 403 fuera de su web).
+
+  En el JSON es el campo `image` de `NormalizedProduct` (`""` si no hay).
 - Cabecera del lote (añadida por `to_clean_txt`): `Items: N` y
   `Unitarios: U (fuente F, calculado C) | Incompletos: I`, seguidas de `---`.
 - Si un item falla: se emite `ERROR id=<id>: <mensaje>` y se sigue con el resto. Con el
@@ -420,19 +433,19 @@ SA CANOVA 0 KG").
 
 ## Mapeo de campos de bonÀrea
 
-El catálogo sale del JSON interno de la tienda online (`POST /ca/shop/ShoppingBody`, ver
+El catálogo sale del JSON interno de la tienda online (`POST /es/shop/ShoppingBody`, en castellano; ver
 `scrappers/scrapper_bonarea/README.md`) y `from_bonarea()` lo traduce a la forma común. Se
 detecta por `identifier` + `priceToPay`.
 
 | Forma común | bonÀrea | Ejemplo |
 |---|---|---|
 | `id` | `identifier` | `"13*5179"` |
-| `display_name` | `description` | `Pit filetejat de gall dindi 5 u.` |
+| `display_name` | `description` | `Pechuga fileteada de pavo 5 und.` |
 | `price_instructions.unit_price` | `priceToPay` | `3.8` |
 | `price_instructions.reference_price` / `reference_format` | De `unitPrice`, con la etiqueta corregida a la unidad base | `10,15 €/kg` → `10.15` / `kg` |
 | `price_instructions.unit_size` / `size_format` | De `measurementUnit`; si no, del nombre | `aprox. 374 g` → `374` / `g` |
 | `share_url` | `urlFriendly` | `https://www.bonarea-online.com/online/producte/.../13_5179` |
-| `categories[0].name` | Última categoría de `category_path` (la añade el scraper) | `Gall dindi` |
+| `categories[0].name` | Última categoría de `category_path` (la añade el scraper) | `Pavo` |
 
 **Etiquetas mal puestas:** `unitPrice` a veces dice `€/ml.`, `€/cl.`, `€/g.` o `€/k.`, pero
 el valor es por litro o por kilo (`300,00 €/ml.` de un ambientador de 7 ml a 2,10 €). El
@@ -487,6 +500,7 @@ classDiagram
     +str size_format
     +str category
     +str url
+    +str image
   }
   class CleanBatch {
     +str source

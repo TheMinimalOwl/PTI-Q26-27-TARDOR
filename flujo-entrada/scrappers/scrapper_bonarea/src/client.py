@@ -4,8 +4,12 @@ La web carga los productos con una llamada interna que devuelve JSON (encontrada
 Playwright, viendo lo que pide el navegador):
 
     GET  /categories/<slug>/13_300_010_010_020          -> cookie de sesion (ASP.NET)
-    POST /ca/shop/ShoppingBody   reference=13*300*010*010*020
+    POST /es/shop/ShoppingBody   reference=13*300*010*010*020
          -> {"articles": [...productos de la categoria...], "nivells": [arbol completo], ...}
+
+- En castellano (/es/ y Accept-Language es-ES): la app busca en castellano ("leche") y con
+  /ca/ los nombres llegaban en catalan ("Llet"), asi que bonArea no salia nunca. Los
+  `identifier`, precios y tamanos son los mismos en los dos idiomas (comprobado 30/11/2026).
 
 - Una llamada por categoria hoja devuelve todos sus productos (no hay paginacion).
 - La misma respuesta trae el arbol completo de categorias (`nivells`): con la primera
@@ -21,8 +25,8 @@ import time
 import requests
 
 BASE = "https://www.bonarea-online.com"
-BODY_URL = f"{BASE}/ca/shop/ShoppingBody"
-FIRST = "13*300*010*010*020"  # una hoja cualquiera para arrancar (Alimentacio > Aus > Gall dindi)
+BODY_URL = f"{BASE}/es/shop/ShoppingBody"
+FIRST = "13*300*010*010*020"  # una hoja cualquiera para arrancar (Alimentacion > Aves > Pavo)
 TIMEOUT = 60
 RETRIES = 3
 USER_AGENT = os.getenv("USER_AGENT", "Mozilla/5.0 (compatible; academic-price-research)")
@@ -38,7 +42,7 @@ class Client:
         self.session = requests.Session()
         self.session.headers.update({
             "User-Agent": USER_AGENT,
-            "Accept-Language": "ca-ES,ca;q=0.9,es;q=0.8",
+            "Accept-Language": "es-ES,es;q=0.9",
         })
         self._last = 0.0
 

@@ -10,6 +10,7 @@ Endpoints:
     POST /search              busqueda de catalogo
     POST /equiv               equivalencia entre cadenas
     POST /ask                 pregunta en lenguaje natural
+    POST /embed               embeddings para la BD (contrato con API/BD)
     GET  /docs                documentacion interactiva (Swagger)
 
 Se arranca con:
@@ -24,6 +25,7 @@ cambia entre peticiones, asi que **no** se recalcula en caliente.
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
 import os
 from decimal import Decimal, InvalidOperation
@@ -43,7 +45,7 @@ from .retriever import Filters, Retriever
 app = Flask(__name__)
 
 # Estado global del servicio: se carga una vez al arrancar.
-_ESTADO: dict = {"retriever": None, "llm": None, "error": None}
+_ESTADO: dict = {"retriever": None, "llm": None, "error": None, "embedder_contrato": None}
 
 
 def _dec(v):
@@ -122,6 +124,11 @@ def health():
             "embeddings": _ESTADO.get("embeddings"),
             "llm": llm.describe() if llm else None,
             "llm_error": _ESTADO.get("llm_error"),
+            "embed": {
+                "model": config.EMBED_ENDPOINT_MODEL,
+                "dim": config.embedding_spec(config.EMBED_ENDPOINT_MODEL).dim,
+                "api_key_configurada": bool(config.embed_api_key()),
+            },
         }
     )
 
@@ -251,6 +258,76 @@ def ask_stream():
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
+
+
+def _embedder_contrato() -> Embedder:
+    """Embedder de /embed: siempre e5-small (384 dim), el de la columna de la BD.
+
+    Si el servicio ya cargo e5-small para el indice, se reutiliza (el modelo
+    pesa ~470 MB y no tiene sentido tenerlo dos veces en RAM).
+    """
+    emb = _ESTADO.get("embedder_contrato")
+    if emb is None:
+        retriever = _ESTADO.get("retriever")
+        actual = getattr(retriever, "embedder", None) if retriever else None
+        if actual is not None and actual.spec.key == config.EMBED_ENDPOINT_MODEL:
+            emb = actual
+        else:
+            emb = Embedder(config.EMBED_ENDPOINT_MODEL)
+        _ESTADO["embedder_contrato"] = emb
+    return emb
+
+
+def _quitar_prefijo(texto: str, prefijos: tuple[str, ...]) -> str:
+    """El prefijo lo pone este servicio: si el cliente ya lo trae, no se duplica."""
+    for pre in prefijos:
+        if texto.startswith(pre):
+            return texto[len(pre):]
+    return texto
+
+
+@app.post("/embed")
+def embed():
+    """Embeddings e5-small para `products.embedding` y para las preguntas del MCP.
+
+    Contrato con API/BD (`api/docs/CONTRATO.md`):
+
+        POST /embed   X-API-Key: <clave>
+        {"texts": ["...", ...], "kind": "passage" | "query"}
+        -> {"embeddings": [[384 floats], ...]}   (mismo orden que `texts`)
+
+    El prefijo de e5 lo pone este servicio: `"passage: "` para productos y
+    `"query: "` para preguntas. Los vectores salen normalizados a norma 1
+    (coseno = producto escalar en pgvector).
+    """
+    esperada = config.embed_api_key()
+    if not esperada:
+        return jsonify({"error": "RAG_EMBED_API_KEY no configurada en el servicio"}), 503
+    recibida = request.headers.get("X-API-Key", "")
+    if not hmac.compare_digest(recibida.encode(), esperada.encode()):
+        return jsonify({"error": "X-API-Key invalida o ausente"}), 401
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "el cuerpo tiene que ser un objeto JSON"}), 400
+    texts = payload.get("texts")
+    kind = payload.get("kind", "passage")
+    if not isinstance(texts, list) or not all(isinstance(t, str) for t in texts):
+        return jsonify({"error": "'texts' tiene que ser una lista de strings"}), 400
+    if kind not in config.EMBED_KINDS:
+        return jsonify({"error": f"'kind' tiene que ser uno de {list(config.EMBED_KINDS)}"}), 400
+    if len(texts) > config.EMBED_MAX_TEXTS:
+        return jsonify({"error": f"maximo {config.EMBED_MAX_TEXTS} textos por peticion"}), 413
+    if any(len(t) > config.EMBED_MAX_CHARS for t in texts):
+        return jsonify({"error": f"maximo {config.EMBED_MAX_CHARS} caracteres por texto"}), 413
+    if not texts:
+        return jsonify({"embeddings": []})
+
+    emb = _embedder_contrato()
+    prefijos = tuple(p for p in (emb.spec.query_prefix, emb.spec.passage_prefix) if p)
+    limpios = [_quitar_prefijo(t, prefijos) for t in texts]
+    vecs = emb.encode(limpios, is_query=(kind == "query"), normalize=True)
+    return jsonify({"embeddings": vecs.astype(float).tolist()})
 
 
 def main(argv: list[str] | None = None) -> int:

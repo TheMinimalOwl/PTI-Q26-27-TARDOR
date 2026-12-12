@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, field_validator
-from sqlalchemy import case, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -39,6 +39,7 @@ class NormalizedItem(BaseModel):
     size_format: str = ""
     category: str = ""
     url: str = ""
+    image: str = ""
 
     @field_validator("id", mode="before")
     @classmethod
@@ -61,6 +62,7 @@ _UNIT = re.compile(rf"^({_NUM})\s*EUR/(\S+)$")
 _REASON = re.compile(r"^-\s*\((.+)\)$")
 _SIZE = re.compile(rf"^({_NUM})\s*(.*)$")
 _SRC = re.compile(r"src=(\S+)")
+_IMG = re.compile(r"img=(\S+)")
 
 
 def _dec(text: str) -> Decimal | None:
@@ -71,7 +73,7 @@ def _dec(text: str) -> Decimal | None:
 
 
 def parse_clean_line(line: str) -> NormalizedItem | None:
-    """`{pid} | {nom} | {total}EUR total | {up}EUR/{unitat} | {size}{fmt} | {cat} | {url} | ref=... src=...`
+    """`{pid} | {nom} | {total}EUR total | {up}EUR/{unitat} | {size}{fmt} | {cat} | {url} | ref=... src=... [img=...]`
 
     Els 6 últims camps són fixos, així que es tallen des de la dreta: un ` | ` dins
     del nom no trenca el parseig. Retorna None per a capçaleres i línies `ERROR`."""
@@ -84,6 +86,9 @@ def parse_clean_line(line: str) -> NormalizedItem | None:
     total = _TOTAL.match(total_s)
     item = dict(id=pid, name=name, category=cat, url=url,
                 total=_dec(total.group(1)) if total else None)
+
+    if img := _IMG.search(refsrc):
+        item.update(image=img.group(1))
 
     if m := _UNIT.match(unit_s):
         src = _SRC.search(refsrc)
@@ -150,7 +155,7 @@ def upsert_batch(session: Session, batch: Batch) -> dict[str, int]:
 
     for item in batch.items:
         product_values = dict(
-            name=item.name, category=item.category, url=item.url,
+            name=item.name, category=item.category, url=item.url, image_url=item.image,
             size="" if item.size is None else str(item.size),
             size_format=item.size_format, unit=item.unit,
         )
@@ -166,6 +171,10 @@ def upsert_batch(session: Session, batch: Batch) -> dict[str, int]:
                 index_elements=[Product.chain_id, Product.source_id],
                 set_={
                     **product_values,
+                    # Un lot sense foto (format antic, font que falla) no esborra la que hi ha.
+                    "image_url": func.coalesce(
+                        func.nullif(stmt.excluded.image_url, ""), Product.image_url
+                    ),
                     "updated_at": datetime.now(timezone.utc),
                     "embedding": case((text_changed, None), else_=Product.embedding),
                 },
