@@ -7,6 +7,7 @@ import { Platform, View } from 'react-native';
 
 import { MenuWeb } from '@/components/web/menu-web';
 import { Colors, Fonts } from '@/constants/theme';
+import { useSincronizarLista } from '@/data/sincronizar-lista';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { hapticaCambio } from '@/utils/haptica';
 
@@ -41,6 +42,9 @@ export default function RootLayout() {
     [Fonts.sansMedium]: require('@/assets/fonts/SourceSans3_500Medium.ttf'),
     [Fonts.sansSemiBold]: require('@/assets/fonts/SourceSans3_600SemiBold.ttf'),
   });
+
+  // Con sesión iniciada, la lista se guarda también en la cuenta.
+  useSincronizarLista();
 
   // Toque al cambiar de pantalla (pestañas, enlaces y gesto de atrás), salvo en la primera carga.
   const pathname = usePathname();

@@ -8,20 +8,33 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { apariencia, avisos, cuenta } from '@/data/datos-ejemplo';
 import { useTema } from '@/data/estado-apariencia';
+import { cerrarSesion, useSesion } from '@/data/estado-sesion';
 import { useTheme } from '@/hooks/use-theme';
 import { enumerar, nombreCadena } from '@/utils/formato';
 
 const abrirAvisos = () => router.push('/avisos');
 const abrirApariencia = () => router.push('/apariencia');
-const cerrarSesion = () => router.replace('/bienvenida');
+const salir = () => {
+  cerrarSesion();
+  router.replace('/bienvenida');
+};
+const entrar = () => router.push({ pathname: '/crear-cuenta', params: { modo: 'entrar' } });
+
+/** Nombre que se enseña: la parte del correo antes de la @ («lucia.moreno»). */
+const nombreDe = (correo: string) => correo.split('@')[0];
 
 /** Versión Material 3: tarjeta de perfil y elementos de lista de dos líneas por secciones. */
-function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: string }) {
+function CuentaM3({
+  activos,
+  temaActual,
+  correo,
+}: {
+  activos: number;
+  temaActual?: string;
+  correo: string | null;
+}) {
   const theme = useTheme();
-  const iniciales = cuenta.nombre
-    .split(' ')
-    .map((p) => p[0])
-    .join('');
+  const iniciales = correo ? correo[0].toUpperCase() : '?';
 
   return (
     <>
@@ -33,9 +46,9 @@ function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: strin
         </View>
         <View>
           <ThemedText type="titular" themeColor="text">
-            {cuenta.nombre}
+            {correo ? nombreDe(correo) : 'Sin cuenta'}
           </ThemedText>
-          <ThemedText type="pie">{cuenta.correo}</ThemedText>
+          <ThemedText type="pie">{correo ?? 'Tu lista se guarda solo en este móvil'}</ThemedText>
         </View>
       </View>
 
@@ -63,7 +76,16 @@ function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: strin
       <CeldaAjuste icono="candado" etiqueta="Privacidad y datos" subtitulo={cuenta.m3.privacidad} />
 
       <EtiquetaSeccion texto="Sesión" />
-      <CeldaAjuste icono="salir" etiqueta="Cerrar sesión" subtitulo="" onPress={cerrarSesion} />
+      {correo ? (
+        <CeldaAjuste icono="salir" etiqueta="Cerrar sesión" subtitulo="" onPress={salir} />
+      ) : (
+        <CeldaAjuste
+          icono="cuenta"
+          etiqueta="Iniciar sesión"
+          subtitulo="O crea una cuenta para guardar tu lista"
+          onPress={entrar}
+        />
+      )}
     </>
   );
 }
@@ -73,11 +95,12 @@ export default function Cuenta() {
   const tema = useTema();
   const activos = avisos.productos.filter((a) => a.activo).length;
   const temaActual = apariencia.opciones.find((o) => o.valor === tema)?.corta;
+  const correo = useSesion()?.email ?? null;
 
   if (Platform.OS === 'android') {
     return (
       <ContenedorPestana titulo="Cuenta">
-        <CuentaM3 activos={activos} temaActual={temaActual} />
+        <CuentaM3 activos={activos} temaActual={temaActual} correo={correo} />
       </ContenedorPestana>
     );
   }
@@ -86,9 +109,9 @@ export default function Cuenta() {
     <ContenedorPestana titulo="Cuenta">
       <View style={styles.perfil}>
         <ThemedText type="titular" themeColor="text">
-          {cuenta.nombre}
+          {correo ? nombreDe(correo) : 'Sin cuenta'}
         </ThemedText>
-        <ThemedText type="pie">{cuenta.correo}</ThemedText>
+        <ThemedText type="pie">{correo ?? 'Tu lista se guarda solo en este dispositivo'}</ThemedText>
       </View>
 
       <View style={styles.grupos}>
@@ -122,7 +145,11 @@ export default function Cuenta() {
 
 
         <GrupoAjustes>
-          <CeldaAjuste enGrupo icono="salir" etiqueta="Cerrar sesión" onPress={cerrarSesion} />
+          {correo ? (
+            <CeldaAjuste enGrupo icono="salir" etiqueta="Cerrar sesión" onPress={salir} />
+          ) : (
+            <CeldaAjuste enGrupo icono="cuenta" etiqueta="Iniciar sesión o crear cuenta" onPress={entrar} />
+          )}
         </GrupoAjustes>
       </View>
 

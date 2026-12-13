@@ -23,7 +23,7 @@ export default function Bienvenida() {
         <Boton
           tipo="texto"
           etiqueta="Ya tengo cuenta"
-          onPress={() => router.push('/crear-cuenta')}
+          onPress={() => router.push({ pathname: '/crear-cuenta', params: { modo: 'entrar' } })}
         />
         <Boton
           tipo="textoNeutro"

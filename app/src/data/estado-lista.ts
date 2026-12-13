@@ -15,6 +15,12 @@ if (lista.get().some((p) => !esIdApi(p.id))) {
 }
 
 export const useLista = lista.use;
+export const listaActual = lista.get;
+
+/** Al iniciar sesión se carga la lista guardada en la cuenta; al cerrarla, se vacía. */
+export function reemplazarLista(productos: ProductoLista[]) {
+  lista.set(productos.filter((p) => esIdApi(p.id)));
+}
 
 const PALABRAS_VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'sin', 'y', 'en', 'al']);
 
