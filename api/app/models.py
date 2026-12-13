@@ -2,18 +2,20 @@
 
     chains 1──* stores
     chains 1──* products 1──* prices *──1 stores
+    users (comptes de l'app, amb la seva llista desada)
 
 Un producte és l'article d'UNA cadena (l'oli Hacendado de Mercadona). L'equivalència
 entre cadenes arribarà més endavant; de moment es compara per preu unitari.
 """
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Computed, Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from .config import settings
@@ -107,3 +109,28 @@ class Price(Base):
 
     product: Mapped[Product] = relationship(back_populates="prices")
     store: Mapped[Store] = relationship()
+
+
+class User(Base):
+    """Compte de l'app. La contrasenya no es desa mai: només el seu hash bcrypt (60 caràcters,
+    amb la sal i el cost a dins). El correu es desa en minúscules i és únic."""
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(60))
+    # Llista de la compra desada: l'app hi guarda els seus articles tal com els té (JSON).
+    shopping_list: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )
+    list_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ApiSecret(Base):
+    """Secrets que l'API genera ella mateixa si no arriben per l'entorn (p. ej. la clau per
+    signar els JWT). A la BD perquè totes les rèpliques de l'API facin servir la mateixa."""
+    __tablename__ = "api_secrets"
+
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)

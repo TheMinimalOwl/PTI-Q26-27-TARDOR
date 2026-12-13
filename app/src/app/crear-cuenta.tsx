@@ -1,28 +1,55 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { cuentaApi } from '@/api/cuenta';
+import { ErrorApi } from '@/api/http';
 import { Boton } from '@/components/boton';
 import { CampoTexto } from '@/components/campo-texto';
 import { PantallaDetalle } from '@/components/pantalla-detalle';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
-import { cuenta } from '@/data/datos-ejemplo';
-import { useTheme } from '@/hooks/use-theme';
+import { iniciarSesion } from '@/data/estado-sesion';
 
-const entrar = () => router.replace('/screens/inicio');
+const CORREO_VALIDO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/** A2 · Crear cuenta */
+/**
+ * A2 · Crear cuenta, y con `?modo=entrar`, Iniciar sesión (mismo formulario).
+ * Llama a /auth/register o /auth/login y guarda el token que devuelve la API.
+ */
 export default function CrearCuenta() {
-  const theme = useTheme();
-  const [correo, setCorreo] = useState(cuenta.correo);
+  const { modo } = useLocalSearchParams<{ modo?: string }>();
+  const entrar = modo === 'entrar';
+  const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const correoLimpio = correo.trim();
+  const completo = CORREO_VALIDO.test(correoLimpio) && contrasena.length >= 8;
+
+  const enviar = async () => {
+    setEnviando(true);
+    setError(null);
+    try {
+      const token = entrar
+        ? await cuentaApi.entrar(correoLimpio, contrasena)
+        : await cuentaApi.registrar(correoLimpio, contrasena);
+      iniciarSesion(token);
+      router.replace('/screens/inicio');
+    } catch (e) {
+      setError(e instanceof ErrorApi ? e.message : 'No se pudo completar. Inténtalo de nuevo.');
+    } finally {
+      setEnviando(false);
+    }
+  };
 
   return (
     <PantallaDetalle llenar>
-      <ThemedText type="titulo">Crear cuenta</ThemedText>
+      <ThemedText type="titulo">{entrar ? 'Iniciar sesión' : 'Crear cuenta'}</ThemedText>
       <ThemedText type="cuerpo15" themeColor="textSecondary">
-        Guarda tu lista y recibe avisos cuando baje un producto.
+        {entrar
+          ? 'Recupera tu lista en cualquier dispositivo.'
+          : 'Guarda tu lista y recibe avisos cuando baje un producto.'}
       </ThemedText>
 
       <CampoTexto
@@ -39,40 +66,50 @@ export default function CrearCuenta() {
         value={contrasena}
         onChangeText={setContrasena}
         placeholder="Mínimo 8 caracteres"
-        autoComplete="new-password"
+        autoComplete={entrar ? 'current-password' : 'new-password'}
+        onSubmitEditing={() => completo && !enviando && enviar()}
       />
 
-      <Boton etiqueta="Crear cuenta" onPress={entrar} />
+      {error && (
+        <ThemedText type="cuerpo15" themeColor="up" accessibilityRole="alert">
+          {error}
+        </ThemedText>
+      )}
 
-      <View style={styles.separador}>
-        <View style={[styles.linea, { backgroundColor: theme.hairline }]} />
-        <ThemedText type="pie">o</ThemedText>
-        <View style={[styles.linea, { backgroundColor: theme.hairline }]} />
-      </View>
-
-      <Boton tipo="secundario" etiqueta="Continuar con Apple" onPress={entrar} />
-      <Boton tipo="secundario" etiqueta="Continuar con Google" onPress={entrar} />
+      <Boton
+        etiqueta={enviando ? 'Un momento…' : entrar ? 'Entrar' : 'Crear cuenta'}
+        deshabilitado={!completo || enviando}
+        onPress={enviar}
+      />
+      <Boton
+        tipo="texto"
+        etiqueta={entrar ? 'No tengo cuenta: crear una' : 'Ya tengo cuenta'}
+        onPress={() => {
+          setError(null);
+          router.setParams({ modo: entrar ? '' : 'entrar' });
+        }}
+      />
 
       <View style={styles.espacio} />
 
-      <ThemedText type="pie" style={styles.legal}>
-        Al crear la cuenta aceptas las{' '}
-        <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-          condiciones de uso
-        </ThemedText>{' '}
-        y la{' '}
-        <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-          política de privacidad
+      {!entrar && (
+        <ThemedText type="pie" style={styles.legal}>
+          Al crear la cuenta aceptas las{' '}
+          <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
+            condiciones de uso
+          </ThemedText>{' '}
+          y la{' '}
+          <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
+            política de privacidad
+          </ThemedText>
+          .
         </ThemedText>
-        .
-      </ThemedText>
+      )}
     </PantallaDetalle>
   );
 }
 
 const styles = StyleSheet.create({
-  separador: { flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve },
-  linea: { flex: 1, height: 1 },
   espacio: { flex: 1 },
   legal: { textAlign: 'center' },
   subrayado: { textDecorationLine: 'underline' },

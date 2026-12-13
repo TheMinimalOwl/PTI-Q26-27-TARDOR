@@ -16,6 +16,10 @@ type Opciones = {
   tiempoMaximoMs?: number;
   /** Nombre del servicio en los mensajes de error («la API», «el asistente»). */
   servicio?: string;
+  /** Por defecto GET sin cuerpo y POST con cuerpo. */
+  metodo?: 'GET' | 'POST' | 'PUT';
+  /** Token de la sesión (JWT): va en `Authorization: Bearer`. */
+  token?: string | null;
 };
 
 /** Une la cancelación de quien pide con un tiempo máximo. Devuelve la señal y cómo limpiar. */
@@ -35,16 +39,17 @@ export function senalConTiempo(signal: AbortSignal | undefined, ms: number) {
 
 export async function pedirJson<T>(
   url: string,
-  { cuerpo, signal, tiempoMaximoMs = 10000, servicio = 'la API' }: Opciones = {},
+  { cuerpo, signal, tiempoMaximoMs = 10000, servicio = 'la API', metodo, token }: Opciones = {},
 ): Promise<T> {
   const tiempo = senalConTiempo(signal, tiempoMaximoMs);
   let respuesta: Response;
   try {
     respuesta = await fetch(url, {
-      method: cuerpo === undefined ? 'GET' : 'POST',
+      method: metodo ?? (cuerpo === undefined ? 'GET' : 'POST'),
       headers: {
         Accept: 'application/json',
         ...(cuerpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
       signal: tiempo.signal,
@@ -55,7 +60,11 @@ export async function pedirJson<T>(
   }
   try {
     if (!respuesta.ok) {
-      throw new ErrorApi(`${mayuscula(servicio)} respondió ${respuesta.status}`, respuesta.status);
+      const detalle = await detalleError(respuesta);
+      throw new ErrorApi(
+        detalle ?? `${mayuscula(servicio)} respondió ${respuesta.status}`,
+        respuesta.status,
+      );
     }
     return (await respuesta.json()) as T;
   } catch (e) {
@@ -63,6 +72,16 @@ export async function pedirJson<T>(
     throw new ErrorApi(`${mayuscula(servicio)} devolvió una respuesta que no se entiende`);
   } finally {
     tiempo.limpiar();
+  }
+}
+
+/** El texto de `detail` que da FastAPI en los errores con mensaje (401, 409, 429…), si lo hay. */
+async function detalleError(respuesta: Response) {
+  try {
+    const cuerpo = (await respuesta.json()) as { detail?: unknown };
+    return typeof cuerpo.detail === 'string' ? cuerpo.detail : null;
+  } catch {
+    return null;
   }
 }
 

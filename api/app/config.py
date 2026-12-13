@@ -32,6 +32,15 @@ class Settings(BaseSettings):
     # botiga ha canviat). Marge per si falla una passada nocturna. 0 = sense filtre.
     catalog_days: int = 7
 
+    # Autenticació. Clau per signar els JWT (HS256): només per entorn (Secret de k8s o .env),
+    # mai al codi. Buida = l'API en genera una a l'atzar i la desa a la BD (taula api_secrets),
+    # perquè totes les rèpliques la comparteixin i els tokens sobrevisquin a un reinici.
+    jwt_secret: str = ""
+    jwt_expire_minutes: int = 60 * 24 * 7  # una setmana: després cal tornar a entrar
+    # Intents de login fallits per correu abans de bloquejar-lo `login_lock_seconds` (Redis).
+    login_max_failures: int = 5
+    login_lock_seconds: int = 15 * 60
+
     # Crea les extensions i les taules en arrencar si no existeixen.
     auto_create_schema: bool = True
 

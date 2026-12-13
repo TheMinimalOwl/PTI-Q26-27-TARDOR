@@ -107,6 +107,9 @@ Contrato completo: [`api/openapi.json`](../openapi.json) (generado desde el cód
 | `GET /products/{id}/prices?from=&to=` | Historial de precios (para la gráfica de tendencias) |
 | `POST /shopping-list/optimize` | **Lista de la compra optimizada:** cuánto cuesta la lista entera en cada cadena y cuánto comprando cada artículo donde es más barato (ver abajo) |
 | `POST /products/search-vector` | **Búsqueda semántica** para el asistente de IA: los productos más parecidos a un embedding, con su último precio (ver abajo) |
+| `POST /auth/register` · `POST /auth/login` | **Cuentas:** crear cuenta o entrar; devuelven un token (JWT). Ver *Cuentas de usuario* |
+| `GET /auth/me` | Usuario de la sesión (pide token) |
+| `GET /me/list` · `PUT /me/list` | Lista de la compra guardada en la cuenta (pide token) |
 
 Ejemplo de `GET /products/search?q=aceite&limit=1`:
 
@@ -240,6 +243,52 @@ aunque haya filtros. `semantic-search` responde `503` si falta `RAG_EMBED_URL` y
 | `EMBED_BATCH_SIZE` | 256 | Textos por petición (máximo 256) |
 | `EMBED_TIMEOUT` | 60 | Segundos por petición (el modelo va en CPU) |
 
+## Cuentas de usuario
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant API
+  participant BD as PostgreSQL
+  App->>API: POST /auth/login {email, password}
+  API->>BD: hash bcrypt del correo
+  API-->>App: {access_token (JWT), expires_in, user}
+  App->>API: GET /me/list · Authorization: Bearer <token>
+  API->>API: comprueba firma y caducidad del JWT
+  API-->>App: {items, updated_at}
+```
+
+- **Contraseñas:** en la tabla `users` solo se guarda el **hash bcrypt** (coste 12, sal propia
+  por usuario): ni la API ni quien tenga una copia de la BD puede leer la contraseña. bcrypt es
+  lento a propósito (~0,2 s), así que probar contraseñas a la fuerza sale caro. Mínimo 8
+  caracteres y máximo 72 bytes (bcrypt ignora lo que pasa de ahí: se rechaza en vez de cortar).
+- **Sesión:** `register` y `login` devuelven un **JWT** firmado con HS256 que caduca a los
+  `JWT_EXPIRE_MINUTES` (una semana). La app lo envía en `Authorization: Bearer <token>`. La API no
+  guarda sesiones: cualquier réplica comprueba la firma y la caducidad, así que escala igual que
+  el resto. Solo se acepta HS256 (un token con `"alg": "none"` o firmado con otra clave da 401).
+  Cerrar sesión es olvidar el token en la app.
+- **Clave de firma:** `JWT_SECRET` por entorno (Secret del clúster). Si no se da, la API genera una
+  al azar la primera vez y la guarda en la tabla `api_secrets`, para que todas las réplicas usen la
+  misma y los tokens sobrevivan a un reinicio.
+- **Fuerza bruta:** tras 5 intentos fallidos seguidos con un mismo correo, ese correo queda
+  bloqueado 15 minutos (`429`; contador en Redis). Si Redis cae, no se bloquea.
+- **Sin pistas:** `login` da el mismo `401` si el correo no existe o si la contraseña no es la
+  buena, y tarda lo mismo (se compara contra un hash cualquiera), para no revelar qué correos
+  tienen cuenta. `register` sí dice `409` si el correo ya existe: hace falta para que el usuario
+  lo entienda.
+- **Transporte:** la contraseña solo viaja por HTTPS (`https://api.superahorro.app`, Cloudflare
+  Tunnel).
+- **Lista guardada:** `PUT /me/list` guarda la lista tal como la tiene la app (`items`, máx. 200)
+  en `users.shopping_list` (JSONB). Al entrar, la app baja la guardada y le añade lo que ya tenía
+  en el móvil; después sube cada cambio.
+
+| Código | Cuándo |
+|---|---|
+| `401` | Sin token, token caducado o no válido, o correo/contraseña incorrectos (`detail` lo explica) |
+| `409` | `register` con un correo que ya tiene cuenta (sin distinguir mayúsculas) |
+| `422` | Correo mal formado o contraseña de menos de 8 caracteres |
+| `429` | Demasiados intentos de `login` fallidos con ese correo |
+
 ## Caché (Redis)
 
 - Se cachean `search`, `semantic-search`, `products/{id}` y la lista optimizada (clave = hash del cuerpo) durante `CACHE_TTL` (300 s).
@@ -249,5 +298,4 @@ aunque haya filtros. `semantic-search` responde `503` si falta `RAG_EMBED_URL` y
 
 ## Próximo (no incluido aún)
 
-Autenticación y usuarios, listas de la compra guardadas por usuario, alertas de bajada de
-precio y supermercados cercanos (las columnas `stores.latitude/longitude` ya existen).
+Alertas de bajada de precio (por correo, con la cuenta ya creada) y supermercados cercanos (las columnas `stores.latitude/longitude` ya existen).
