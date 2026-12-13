@@ -6,21 +6,23 @@ Documentació interactiva a /docs; contracte a /openapi.json.
 from contextlib import asynccontextmanager
 import hashlib
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import embeddings, repository, shopping
+from . import auth, embeddings, repository, shopping
 from .cache import Cache, get_cache
 from .config import settings
 from .db import get_session, init_db
+from .models import User
 from .schemas import (
-    ChainOut, Health, OptimizedList, PriceHistory, ProductDetail, SearchPage, ShoppingListIn,
-    VectorSearchIn, VectorSearchResult,
+    ChainOut, Credentials, Health, OptimizedList, PriceHistory, ProductDetail, SavedList,
+    SearchPage, ShoppingListIn, TokenOut, UserOut, VectorSearchIn, VectorSearchResult,
 )
 
 
@@ -37,7 +39,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 # L'app mòbil en desenvolupament (Expo web) crida des d'un altre origen.
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
 
 
 @app.get("/health", response_model=Health, tags=["sistema"])  # Comprova si la BD i Redis responen. Kubernetes el fa servir per saber si el contenidor està bé.
@@ -254,3 +256,86 @@ def optimize_shopping_list(
     cache.set(key, result.model_dump(mode="json"))
     response.headers["X-Cache"] = "MISS"
     return result
+
+
+# Comptes d'usuari: registre, login i la llista desada de cada usuari.
+
+
+def _token_response(session: Session, user: User) -> TokenOut:
+    return TokenOut(
+        access_token=auth.create_token(session, user),
+        expires_in=settings.jwt_expire_minutes * 60,
+        user=UserOut.model_validate(user),
+    )
+
+
+@app.post(
+    "/auth/register",
+    response_model=TokenOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "Ya existe una cuenta con este correo"}},
+    tags=["cuenta"],
+    summary="Crear cuenta",
+)
+def register(body: Credentials, session: Session = Depends(get_session)):
+    """Crea la cuenta y devuelve ya el token, para entrar sin pasar por el login.
+    La contraseña se guarda con bcrypt: en la BD solo queda su hash."""
+    user = User(email=body.email, password_hash=auth.hash_password(body.password))
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Ya existe una cuenta con este correo") from None
+    return _token_response(session, user)
+
+
+@app.post(
+    "/auth/login",
+    response_model=TokenOut,
+    responses={
+        401: {"description": "Correo o contraseña incorrectos"},
+        429: {"description": "Demasiados intentos fallidos: espera unos minutos"},
+    },
+    tags=["cuenta"],
+    summary="Iniciar sesión",
+)
+def login(
+    body: Credentials,
+    session: Session = Depends(get_session),
+    cache: Cache = Depends(get_cache),
+):
+    """Devuelve un token (JWT) que caduca. Para usarlo en Swagger: botón *Authorize* → pegar
+    `access_token`. El mismo error si el correo no existe o la contraseña no es la correcta,
+    para no revelar qué correos tienen cuenta."""
+    if auth.is_locked(cache, body.email):
+        raise HTTPException(status_code=429, detail="Demasiados intentos fallidos: espera unos minutos")
+    user = session.scalar(select(User).where(User.email == body.email))
+    if not auth.check_password(body.password, user.password_hash if user else None):
+        auth.register_failure(cache, body.email)
+        raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos")
+    auth.clear_failures(cache, body.email)
+    return _token_response(session, user)
+
+
+@app.get("/auth/me", response_model=UserOut, tags=["cuenta"], summary="Usuario de la sesión")
+def me(user: User = Depends(auth.current_user)):
+    return user
+
+
+@app.get("/me/list", response_model=SavedList, tags=["cuenta"], summary="Lista guardada")
+def get_saved_list(user: User = Depends(auth.current_user)):
+    return SavedList(items=user.shopping_list or [], updated_at=user.list_updated_at)
+
+
+@app.put("/me/list", response_model=SavedList, tags=["cuenta"], summary="Guardar la lista")
+def save_list(
+    body: SavedList,
+    user: User = Depends(auth.current_user),
+    session: Session = Depends(get_session),
+):
+    """Sustituye la lista guardada por la que envía la app."""
+    user.shopping_list = body.items
+    user.list_updated_at = datetime.now(UTC)
+    session.commit()
+    return SavedList(items=user.shopping_list, updated_at=user.list_updated_at)
