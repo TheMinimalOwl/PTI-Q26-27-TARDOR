@@ -56,9 +56,17 @@ export const es = {
     minimo: 'Mínimo 8 caracteres',
     mostrar: 'Mostrar contraseña',
     ocultar: 'Ocultar contraseña',
-    o: 'o',
-    conApple: 'Continuar con Apple',
-    conGoogle: 'Continuar con Google',
+    entrarTitulo: 'Iniciar sesión',
+    entrarTexto: 'Recupera tu lista en cualquier dispositivo.',
+    entrar: 'Entrar',
+    enviando: 'Un momento…',
+    noTengo: 'No tengo cuenta: crear una',
+    errores: {
+      credenciales: 'Correo o contraseña incorrectos',
+      yaExiste: 'Ya existe una cuenta con este correo',
+      intentos: 'Demasiados intentos fallidos: espera unos minutos',
+      generico: 'No se pudo completar. Inténtalo de nuevo.',
+    },
     /** Texto, enlace, texto, enlace, texto. */
     legal: [
       'Al crear la cuenta aceptas las ',
@@ -320,6 +328,12 @@ export const es = {
     privacidadM3: 'Datos de uso y permisos de ubicación',
     sesion: 'Sesión',
     cerrarSesion: 'Cerrar sesión',
+    sinCuenta: 'Sin cuenta',
+    soloEsteMovil: 'Tu lista se guarda solo en este móvil',
+    soloEsteDispositivo: 'Tu lista se guarda solo en este dispositivo',
+    iniciarSesion: 'Iniciar sesión',
+    iniciarSesionPista: 'O crea una cuenta para guardar tu lista',
+    iniciarOCrear: 'Iniciar sesión o crear cuenta',
     pie: 'SuperAhorro 1.0 · precios de 5 cadenas de Barcelona, cada mañana',
   },
 

@@ -18,6 +18,14 @@ lista.cargado.then(() => {
 });
 
 export const useLista = lista.use;
+export const listaActual = lista.get;
+/** Se cumple cuando ya se ha leído la lista guardada en el dispositivo. */
+export const listaCargada = lista.cargado;
+
+/** Al iniciar sesión se carga la lista guardada en la cuenta; al cerrarla, se vacía. */
+export function reemplazarLista(productos: ProductoLista[]) {
+  lista.set(productos.filter((p) => esIdApi(p.id)));
+}
 
 const PALABRAS_VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'sin', 'y', 'en', 'al']);
 

@@ -74,10 +74,11 @@ python scripts/export_openapi.py
 
 | Fichero | Qué hace |
 |---|---|
-| `app/models.py` | Esquema de la BD (tablas `chains`, `stores`, `products`, `prices`) |
+| `app/models.py` | Esquema de la BD (tablas `chains`, `stores`, `products`, `prices`, `users`) |
 | `app/schemas.py` | Formato de las respuestas JSON |
 | `app/repository.py` | Consultas SQL |
 | `app/main.py` | Endpoints REST |
+| `app/auth.py` | Cuentas: hash bcrypt de las contraseñas, tokens JWT y límite de intentos de login |
 | `app/cache.py` | Caché Redis con invalidación por versión |
 | `app/ingest.py` | Parseo de mensajes `clean` (JSON o texto) y upsert en BD |
 | `app/writer.py` | Servicio NATS → BD (y sincroniza los embeddings cuando no hay mensajes) |

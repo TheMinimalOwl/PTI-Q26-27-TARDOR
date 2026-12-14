@@ -1,30 +1,70 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { cuentaApi } from '@/api/cuenta';
+import { ErrorApi, textoError } from '@/api/http';
 import { Boton } from '@/components/boton';
 import { CampoTexto } from '@/components/campo-texto';
 import { PantallaDetalle } from '@/components/pantalla-detalle';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
-import { cuenta } from '@/data/datos-ejemplo';
-import { useTheme } from '@/hooks/use-theme';
-import { useT } from '@/i18n';
+import { iniciarSesion } from '@/data/estado-sesion';
+import { type Textos, useT } from '@/i18n';
 
-const entrar = () => router.replace('/screens/inicio');
+const CORREO_VALIDO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/** A2 · Crear cuenta */
+/** Error de /auth/* → frase en el idioma de la interfaz (la API los da solo en castellano). */
+function mensajeError(t: Textos, e: unknown) {
+  if (!(e instanceof ErrorApi)) return t.crearCuenta.errores.generico;
+  switch (e.estado) {
+    case 401:
+      return t.crearCuenta.errores.credenciales;
+    case 409:
+      return t.crearCuenta.errores.yaExiste;
+    case 429:
+      return t.crearCuenta.errores.intentos;
+    default:
+      return textoError(t, e.message);
+  }
+}
+
+/**
+ * A2 · Crear cuenta, y con `?modo=entrar`, Iniciar sesión (mismo formulario).
+ * Llama a /auth/register o /auth/login y guarda el token que devuelve la API.
+ */
 export default function CrearCuenta() {
-  const theme = useTheme();
   const t = useT();
-  const [correo, setCorreo] = useState(cuenta.correo);
+  const { modo } = useLocalSearchParams<{ modo?: string }>();
+  const entrar = modo === 'entrar';
+  const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const correoLimpio = correo.trim();
+  const completo = CORREO_VALIDO.test(correoLimpio) && contrasena.length >= 8;
+
+  const enviar = async () => {
+    setEnviando(true);
+    setError(null);
+    try {
+      const token = entrar
+        ? await cuentaApi.entrar(correoLimpio, contrasena)
+        : await cuentaApi.registrar(correoLimpio, contrasena);
+      iniciarSesion(token);
+      router.replace('/screens/inicio');
+    } catch (e) {
+      setError(mensajeError(t, e));
+    } finally {
+      setEnviando(false);
+    }
+  };
 
   return (
     <PantallaDetalle llenar>
-      <ThemedText type="titulo">{t.cuenta.crear}</ThemedText>
+      <ThemedText type="titulo">{entrar ? t.crearCuenta.entrarTitulo : t.cuenta.crear}</ThemedText>
       <ThemedText type="cuerpo15" themeColor="textSecondary">
-        {t.crearCuenta.texto}
+        {entrar ? t.crearCuenta.entrarTexto : t.crearCuenta.texto}
       </ThemedText>
 
       <CampoTexto
@@ -41,40 +81,50 @@ export default function CrearCuenta() {
         value={contrasena}
         onChangeText={setContrasena}
         placeholder={t.crearCuenta.minimo}
-        autoComplete="new-password"
+        autoComplete={entrar ? 'current-password' : 'new-password'}
+        onSubmitEditing={() => completo && !enviando && enviar()}
       />
 
-      <Boton etiqueta={t.cuenta.crear} onPress={entrar} />
+      {error && (
+        <ThemedText type="cuerpo15" themeColor="up" accessibilityRole="alert">
+          {error}
+        </ThemedText>
+      )}
 
-      <View style={styles.separador}>
-        <View style={[styles.linea, { backgroundColor: theme.hairline }]} />
-        <ThemedText type="pie">{t.crearCuenta.o}</ThemedText>
-        <View style={[styles.linea, { backgroundColor: theme.hairline }]} />
-      </View>
-
-      <Boton tipo="secundario" etiqueta={t.crearCuenta.conApple} onPress={entrar} />
-      <Boton tipo="secundario" etiqueta={t.crearCuenta.conGoogle} onPress={entrar} />
+      <Boton
+        etiqueta={enviando ? t.crearCuenta.enviando : entrar ? t.crearCuenta.entrar : t.cuenta.crear}
+        deshabilitado={!completo || enviando}
+        onPress={enviar}
+      />
+      <Boton
+        tipo="texto"
+        etiqueta={entrar ? t.crearCuenta.noTengo : t.bienvenida.yaTengo}
+        onPress={() => {
+          setError(null);
+          router.setParams({ modo: entrar ? '' : 'entrar' });
+        }}
+      />
 
       <View style={styles.espacio} />
 
-      <ThemedText type="pie" style={styles.legal}>
-        {t.crearCuenta.legal[0]}
-        <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-          {t.crearCuenta.legal[1]}
+      {!entrar && (
+        <ThemedText type="pie" style={styles.legal}>
+          {t.crearCuenta.legal[0]}
+          <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
+            {t.crearCuenta.legal[1]}
+          </ThemedText>
+          {t.crearCuenta.legal[2]}
+          <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
+            {t.crearCuenta.legal[3]}
+          </ThemedText>
+          {t.crearCuenta.legal[4]}
         </ThemedText>
-        {t.crearCuenta.legal[2]}
-        <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-          {t.crearCuenta.legal[3]}
-        </ThemedText>
-        {t.crearCuenta.legal[4]}
-      </ThemedText>
+      )}
     </PantallaDetalle>
   );
 }
 
 const styles = StyleSheet.create({
-  separador: { flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve },
-  linea: { flex: 1, height: 1 },
   espacio: { flex: 1 },
   legal: { textAlign: 'center' },
   subrayado: { textDecorationLine: 'underline' },

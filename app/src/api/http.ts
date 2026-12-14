@@ -24,6 +24,10 @@ type Opciones = {
   tiempoMaximoMs?: number;
   /** Servicio que aparece en los mensajes de error. */
   servicio?: Servicio;
+  /** Por defecto GET sin cuerpo y POST con cuerpo. */
+  metodo?: 'GET' | 'POST' | 'PUT';
+  /** Token de la sesión (JWT): va en `Authorization: Bearer`. */
+  token?: string | null;
 };
 
 /** Une la cancelación de quien pide con un tiempo máximo. Devuelve la señal y cómo limpiar. */
@@ -43,16 +47,17 @@ export function senalConTiempo(signal: AbortSignal | undefined, ms: number) {
 
 export async function pedirJson<T>(
   url: string,
-  { cuerpo, signal, tiempoMaximoMs = 10000, servicio = 'api' }: Opciones = {},
+  { cuerpo, signal, tiempoMaximoMs = 10000, servicio = 'api', metodo, token }: Opciones = {},
 ): Promise<T> {
   const tiempo = senalConTiempo(signal, tiempoMaximoMs);
   let respuesta: Response;
   try {
     respuesta = await fetch(url, {
-      method: cuerpo === undefined ? 'GET' : 'POST',
+      method: metodo ?? (cuerpo === undefined ? 'GET' : 'POST'),
       headers: {
         Accept: 'application/json',
         ...(cuerpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
       signal: tiempo.signal,

@@ -9,6 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { avisos, cuenta } from '@/data/datos-ejemplo';
 import { useTema } from '@/data/estado-apariencia';
 import { useZona } from '@/data/estado-zona';
+import { cerrarSesion, useSesion } from '@/data/estado-sesion';
 import { useTheme } from '@/hooks/use-theme';
 import { nombresIdioma, usePreferenciaIdioma, useT, type Textos } from '@/i18n';
 import { enumerar, nombreCadena } from '@/utils/formato';
@@ -29,18 +30,30 @@ function useNombreIdioma(t: Textos) {
   const pref = usePreferenciaIdioma();
   return pref === 'auto' ? t.idioma.automatico : nombresIdioma[pref];
 }
-const cerrarSesion = () => router.replace('/bienvenida');
+const salir = () => {
+  cerrarSesion();
+  router.replace('/bienvenida');
+};
+const entrar = () => router.push({ pathname: '/crear-cuenta', params: { modo: 'entrar' } });
+
+/** Nombre que se enseña: la parte del correo antes de la @ («lucia.moreno»). */
+const nombreDe = (correo: string) => correo.split('@')[0];
 
 /** Versión Material 3: tarjeta de perfil y elementos de lista de dos líneas por secciones. */
-function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: string }) {
+function CuentaM3({
+  activos,
+  temaActual,
+  correo,
+}: {
+  activos: number;
+  temaActual?: string;
+  correo: string | null;
+}) {
   const theme = useTheme();
   const t = useT();
   const zona = useNombreZona(t);
   const idioma = useNombreIdioma(t);
-  const iniciales = cuenta.nombre
-    .split(' ')
-    .map((p) => p[0])
-    .join('');
+  const iniciales = correo ? correo[0].toUpperCase() : '?';
 
   return (
     <>
@@ -52,9 +65,9 @@ function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: strin
         </View>
         <View>
           <ThemedText type="titular" themeColor="text">
-            {cuenta.nombre}
+            {correo ? nombreDe(correo) : t.cuenta.sinCuenta}
           </ThemedText>
-          <ThemedText type="pie">{cuenta.correo}</ThemedText>
+          <ThemedText type="pie">{correo ?? t.cuenta.soloEsteMovil}</ThemedText>
         </View>
       </View>
 
@@ -83,7 +96,16 @@ function CuentaM3({ activos, temaActual }: { activos: number; temaActual?: strin
       <CeldaAjuste icono="candado" etiqueta={t.cuenta.privacidad} subtitulo={t.cuenta.privacidadM3} />
 
       <EtiquetaSeccion texto={t.cuenta.sesion} />
-      <CeldaAjuste icono="salir" etiqueta={t.cuenta.cerrarSesion} subtitulo="" onPress={cerrarSesion} />
+      {correo ? (
+        <CeldaAjuste icono="salir" etiqueta={t.cuenta.cerrarSesion} subtitulo="" onPress={salir} />
+      ) : (
+        <CeldaAjuste
+          icono="cuenta"
+          etiqueta={t.cuenta.iniciarSesion}
+          subtitulo={t.cuenta.iniciarSesionPista}
+          onPress={entrar}
+        />
+      )}
     </>
   );
 }
@@ -96,11 +118,12 @@ export default function Cuenta() {
   const idioma = useNombreIdioma(t);
   const activos = avisos.productos.filter((a) => a.activo).length;
   const temaActual = t.apariencia.corta[tema];
+  const correo = useSesion()?.email ?? null;
 
   if (Platform.OS === 'android') {
     return (
       <ContenedorPestana titulo={t.pestanas.cuenta}>
-        <CuentaM3 activos={activos} temaActual={temaActual} />
+        <CuentaM3 activos={activos} temaActual={temaActual} correo={correo} />
       </ContenedorPestana>
     );
   }
@@ -109,9 +132,9 @@ export default function Cuenta() {
     <ContenedorPestana titulo={t.pestanas.cuenta}>
       <View style={styles.perfil}>
         <ThemedText type="titular" themeColor="text">
-          {cuenta.nombre}
+          {correo ? nombreDe(correo) : t.cuenta.sinCuenta}
         </ThemedText>
-        <ThemedText type="pie">{cuenta.correo}</ThemedText>
+        <ThemedText type="pie">{correo ?? t.cuenta.soloEsteDispositivo}</ThemedText>
       </View>
 
       <View style={styles.grupos}>
@@ -158,7 +181,16 @@ export default function Cuenta() {
 
 
         <GrupoAjustes>
-          <CeldaAjuste enGrupo icono="salir" etiqueta={t.cuenta.cerrarSesion} onPress={cerrarSesion} />
+          {correo ? (
+            <CeldaAjuste enGrupo icono="salir" etiqueta={t.cuenta.cerrarSesion} onPress={salir} />
+          ) : (
+            <CeldaAjuste
+              enGrupo
+              icono="cuenta"
+              etiqueta={t.cuenta.iniciarOCrear}
+              onPress={entrar}
+            />
+          )}
         </GrupoAjustes>
       </View>
 

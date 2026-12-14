@@ -1,7 +1,7 @@
 """Esquemes de resposta de l'API (el que veu l'app). Generen el contracte OpenAPI."""
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
 
@@ -152,3 +152,49 @@ class Health(BaseModel):
     status: str
     db: bool
     redis: bool
+
+
+# Comptes d'usuari
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class Credentials(BaseModel):
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN, examples=["lucia@correo.es"])
+    password: str = Field(min_length=8, description="Mínimo 8 caracteres", examples=["una-contraseña-larga"])
+
+    @field_validator("email")
+    @classmethod
+    def _normaliza_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+    @field_validator("password")
+    @classmethod
+    def _limite_bcrypt(cls, v: str) -> str:
+        # bcrypt només fa servir els primers 72 bytes: més llarga, dues contrasenyes diferents
+        # amb el mateix començament serien iguals. Millor dir-ho que tallar-la sense avisar.
+        if len(v.encode()) > 72:
+            raise ValueError("la contraseña no puede pasar de 72 bytes")
+        return v
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    created_at: datetime
+
+
+class TokenOut(BaseModel):
+    access_token: str = Field(description="JWT: enviarlo en `Authorization: Bearer <token>`")
+    token_type: str = "bearer"
+    expires_in: int = Field(description="Segundos hasta que caduca")
+    user: UserOut
+
+
+class SavedList(BaseModel):
+    """Lista de la compra guardada en la cuenta. La API no interpreta los artículos: los guarda
+    tal como los envía la app (id, nombre, formato, precio, cadena, cantidad…)."""
+    items: list[dict[str, Any]] = Field(max_length=200)
+    updated_at: datetime | None = None
