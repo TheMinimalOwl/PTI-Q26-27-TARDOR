@@ -77,7 +77,8 @@ export default function MiZona() {
         <ThemedText type="pie">{permisoTexto(t, permiso)}</ThemedText>
       ) : null}
 
-      {!gps && (
+      {/* Mientras se comprueba el permiso no se ofrece el buscador (con GPS no hace falta). */}
+      {!gps && permiso !== 'comprobando' && (
         <View style={styles.seccion}>
           {seccion(zona ? t.zona.cambiar : t.zona.elegir)}
           <BuscadorZona onElegir={elegirZona} />
