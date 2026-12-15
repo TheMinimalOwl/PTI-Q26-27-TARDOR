@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { cuentaApi } from '@/api/cuenta';
 import { ErrorApi } from '@/api/http';
-import { listaActual, reemplazarLista, useLista } from '@/data/estado-lista';
+import { listaActual, listaCargada, reemplazarLista, useLista } from '@/data/estado-lista';
 import { cerrarSesion, useSesion } from '@/data/estado-sesion';
 
 /** 401: el token ha caducado o ya no vale. Se cierra la sesión para que se vuelva a entrar. */
@@ -24,7 +24,8 @@ export function useSincronizarLista() {
   useEffect(() => {
     if (!token) return;
     const control = new AbortController();
-    cuentaApi.lista(token, control.signal).then((guardada) => {
+    // Primero la lista del dispositivo (en el móvil llega de AsyncStorage), para no perderla.
+    listaCargada.then(() => cuentaApi.lista(token, control.signal)).then((guardada) => {
       const ids = new Set(guardada.items.map((p) => p.id));
       reemplazarLista([...guardada.items, ...listaActual().filter((p) => !ids.has(p.id))]);
       setCargadaCon(token);

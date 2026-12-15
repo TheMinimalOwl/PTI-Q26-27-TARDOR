@@ -10,6 +10,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { apariencia } from '@/data/datos-ejemplo';
 import { setTema, useTema } from '@/data/estado-apariencia';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 function Radio({ marcado }: { marcado: boolean }) {
   const theme = useTheme();
@@ -24,35 +25,34 @@ function Radio({ marcado }: { marcado: boolean }) {
 /** G3 · Apariencia. En Android, botones de radio de M3. */
 export default function Apariencia() {
   const theme = useTheme();
+  const t = useT();
   const tema = useTema();
 
   if (Platform.OS === 'android') {
     return (
       <PantallaDetalle>
         <View>
-          <EtiquetaSeccion texto="Tema" />
+          <EtiquetaSeccion texto={t.apariencia.tema} />
           {apariencia.opciones.map((o) => {
-            const auto = o.valor === 'auto';
+            const auto = o === 'auto';
             return (
               <Pressable
-                key={o.valor}
+                key={o}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: o.valor === tema }}
+                accessibilityState={{ checked: o === tema }}
                 android_ripple={{ color: theme.backgroundSelected }}
-                onPress={() => setTema(o.valor)}
+                onPress={() => setTema(o)}
                 style={styles.opcionM3}>
-                <Radio marcado={o.valor === tema} />
+                <Radio marcado={o === tema} />
                 <View style={styles.etiqueta}>
-                  <ThemedText type="cuerpo">
-                    {auto ? apariencia.m3.automatica.etiqueta : o.etiqueta}
-                  </ThemedText>
-                  {auto && <ThemedText type="pie">{apariencia.m3.automatica.detalle}</ThemedText>}
+                  <ThemedText type="cuerpo">{t.apariencia.corta[o]}</ThemedText>
+                  {auto && <ThemedText type="pie">{t.apariencia.autoM3}</ThemedText>}
                 </View>
               </Pressable>
             );
           })}
         </View>
-        <ThemedText type="pie">{apariencia.m3.nota}</ThemedText>
+        <ThemedText type="pie">{t.apariencia.notaM3}</ThemedText>
       </PantallaDetalle>
     );
   }
@@ -60,24 +60,24 @@ export default function Apariencia() {
   return (
     <PantallaDetalle>
       <View>
-        <CabeceraSeccion titulo="Tema" />
+        <CabeceraSeccion titulo={t.apariencia.tema} />
         <GrupoAjustes>
           {apariencia.opciones.map((o) => (
             <Pressable
-              key={o.valor}
+              key={o}
               accessibilityRole="radio"
-              accessibilityState={{ checked: o.valor === tema }}
-              onPress={() => setTema(o.valor)}
+              accessibilityState={{ checked: o === tema }}
+              onPress={() => setTema(o)}
               style={[styles.opcion, { borderBottomColor: theme.hairline }]}>
               <ThemedText type="cuerpo" style={styles.etiqueta}>
-                {o.etiqueta}
+                {t.apariencia.larga[o]}
               </ThemedText>
-              {o.valor === tema && <Icono nombre="hecho" size={22} themeColor="icon" />}
+              {o === tema && <Icono nombre="hecho" size={22} themeColor="icon" />}
             </Pressable>
           ))}
         </GrupoAjustes>
       </View>
-      <ThemedText type="pie">{apariencia.nota}</ThemedText>
+      <ThemedText type="pie">{t.apariencia.nota}</ThemedText>
     </PantallaDetalle>
   );
 }

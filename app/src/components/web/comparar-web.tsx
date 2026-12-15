@@ -10,8 +10,9 @@ import { PaginaWeb } from '@/components/web/pagina-web';
 import { Celda, FilaTabla, PrecioCelda, TituloColumna } from '@/components/web/tabla';
 import { Cadenas, Spacing } from '@/constants/theme';
 import { textoFalta } from '@/data/cesta';
-import { inicio, nombreLista, type ProductoLista } from '@/data/datos-ejemplo';
-import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
+import { type ProductoLista } from '@/data/datos-ejemplo';
+import { useT } from '@/i18n';
+import { formatoPrecio, nombreCadena } from '@/utils/formato';
 
 const ANCHO_CADENA = 100;
 
@@ -28,20 +29,21 @@ export function CompararWeb({ resumen, lista }: Props) {
   ];
   const cestaDe = (cadena: string) => cestas.find((c) => c.cadena === cadena);
   const mejor = completas[0];
+  const t = useT();
 
   return (
     <PaginaWeb>
       <View>
-        <ThemedText type="display">Comparar cesta</ThemedText>
+        <ThemedText type="display">{t.comparar.titulo}</ThemedText>
         <ThemedText type="cuerpo15" themeColor="textSecondary">
-          {`${nombreLista} · ${plural(lista.length, 'producto')} · ${inicio.tituloWeb.replace('Precios', 'precios')}`}
+          {`${t.lista.nombre} · ${t.comun.productos(lista.length)} · ${t.inicio.preciosHoy}`}
         </ThemedText>
       </View>
 
       <View>
         <FilaTabla cabecera>
           <Celda cabecera>
-            <TituloColumna>Producto</TituloColumna>
+            <TituloColumna>{t.ficha.columnaProducto}</TituloColumna>
           </Celda>
           {columnas.map((c) => (
             <Celda key={c} cabecera derecha ancho={ANCHO_CADENA}>
@@ -73,7 +75,11 @@ export function CompararWeb({ resumen, lista }: Props) {
                     <PrecioCelda
                       texto={precio !== undefined ? formatoPrecio(precio) : undefined}
                       mejor={esMejor}
-                      nota={cestaDe(columnas[i])?.formatos[p.id]}
+                      nota={
+                        cestaDe(columnas[i])?.formatos[p.id]
+                          ? t.comparar.formato(cestaDe(columnas[i])!.formatos[p.id])
+                          : undefined
+                      }
                     />
                   </Celda>
                 );
@@ -84,7 +90,7 @@ export function CompararWeb({ resumen, lista }: Props) {
 
         <FilaTabla total>
           <Celda>
-            <ThemedText type="titular">Total</ThemedText>
+            <ThemedText type="titular">{t.comparar.total}</ThemedText>
           </Celda>
           {columnas.map((c) => {
             const cesta = cestaDe(c);
@@ -101,7 +107,7 @@ export function CompararWeb({ resumen, lista }: Props) {
                   <View style={styles.incompleta}>
                     <ThemedText type="pie">—</ThemedText>
                     <ThemedText type="nota">
-                      {cesta ? textoFalta(cesta.falta.length) : `faltan ${productos}`}
+                      {textoFalta(t, cesta ? cesta.falta.length : productos)}
                     </ThemedText>
                   </View>
                 )}
@@ -114,7 +120,7 @@ export function CompararWeb({ resumen, lista }: Props) {
       <View style={styles.resumen}>
         <View style={styles.bloque}>
           <ThemedText type="pieMedio" themeColor="textSecondary">
-            Todo en una tienda
+            {t.comparar.todoEnUna}
           </ThemedText>
           {mejor ? (
             <View style={styles.donde}>
@@ -122,35 +128,35 @@ export function CompararWeb({ resumen, lista }: Props) {
                 {formatoPrecio(mejor.total)}
               </ThemedText>
               <ThemedText type="cuerpo15" themeColor="textSecondary">
-                en
+                {t.ficha.en}
               </ThemedText>
               <Cadena id={mejor.cadena} />
             </View>
           ) : (
-            <ThemedText type="cuerpo15">Ninguna cadena tiene toda la lista</ThemedText>
+            <ThemedText type="cuerpo15">{t.resumen.ninguna}</ThemedText>
           )}
         </View>
         <View style={styles.bloque}>
           <ThemedText type="pieMedio" themeColor="textSecondary">
-            {`Repartida en ${plural(repartida.tiendas.length, 'tienda')}`}
+            {t.comparar.repartidaEnTiendas(repartida.tiendas.length)}
           </ThemedText>
           <ThemedText type="precio22" themeColor="text">
             {formatoPrecio(repartida.total)}
           </ThemedText>
           {repartida.ahorro !== null && repartida.ahorro > 0 && (
             <ThemedText type="pie">
-              {`Ahorras ${formatoPrecio(repartida.ahorro)} con ${plural(repartida.tiendas.length, 'visita')}`}
+              {t.comparar.ahorras(formatoPrecio(repartida.ahorro), repartida.tiendas.length)}
             </ThemedText>
           )}
         </View>
         <View style={styles.espacio} />
         {mejor ? (
           <Boton
-            etiqueta={`Toda la lista en ${nombreCadena(mejor.cadena)}`}
+            etiqueta={t.comparar.todaEn(nombreCadena(mejor.cadena))}
             onPress={() => router.push({ pathname: '/ruta', params: { cadena: mejor.cadena } })}
           />
         ) : (
-          <Boton etiqueta="Ver el reparto por tiendas" onPress={() => router.push('/ruta')} />
+          <Boton etiqueta={t.comparar.verRepartoTiendas} onPress={() => router.push('/ruta')} />
         )}
       </View>
     </PaginaWeb>

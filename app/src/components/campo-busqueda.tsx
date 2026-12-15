@@ -6,6 +6,7 @@ import { Icono } from '@/components/icono';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, SinContornoWeb, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 type Props = {
   /** Sin onChangeText es un acceso que abre la búsqueda. */
@@ -17,11 +18,11 @@ type Props = {
   autoFocus?: boolean;
 };
 
-const placeholder = 'Producto, marca o código';
-
 /** Vacío ofrece escanear; escrito ofrece borrar. En Android, píldora de M3; en web, anillo de foco. */
 export function CampoBusqueda({ onPress, valor, onChangeText, onSubmit, autoFocus }: Props) {
   const theme = useTheme();
+  const t = useT();
+  const placeholder = t.buscar.placeholder;
   const [foco, setFoco] = useState(false);
   const estilo = [
     styles.campo,
@@ -53,13 +54,13 @@ export function CampoBusqueda({ onPress, valor, onChangeText, onSubmit, autoFocu
         placeholderTextColor={theme.textSecondary}
         returnKeyType="search"
         onSubmitEditing={onSubmit && (() => onSubmit(valor ?? ''))}
-        accessibilityLabel="Buscar producto"
+        accessibilityLabel={t.buscar.campo}
         onFocus={() => setFoco(true)}
         onBlur={() => setFoco(false)}
         style={[styles.texto, styles.entrada, { color: theme.text }]}
       />
       {valor ? (
-        <Pressable accessibilityLabel="Borrar" hitSlop={12} onPress={() => onChangeText('')}>
+        <Pressable accessibilityLabel={t.buscar.borrar} hitSlop={12} onPress={() => onChangeText('')}>
           <Icono nombre="cerrar" size={20} themeColor="textSecondary" />
         </Pressable>
       ) : (

@@ -1,6 +1,9 @@
 import { Cadenas, type CadenaId } from '@/constants/theme';
 
-/** 3,97 -> «3,97 €». Sin Intl: Hermes en Android no siempre trae es-ES. */
+/**
+ * 3,97 -> «3,97 €». Sin Intl: Hermes en Android no siempre trae es-ES. Igual en los tres idiomas
+ * (es como se escriben los precios en las tiendas, y así no depende del idioma).
+ */
 export function formatoPrecio(valor: number): string {
   return `${valor.toFixed(2).replace('.', ',')} €`;
 }
@@ -19,13 +22,9 @@ export const esCadenaConocida = (id: string): id is CadenaId => Cadenas.some((c)
 
 export const totalCadenas = Cadenas.length;
 
-/** ['a', 'b', 'c'] -> «a, b y c». */
-export function enumerar(textos: string[]) {
+/** ['a', 'b', 'c'] -> «a, b y c». `y` es la conjunción del idioma (`t.comun.y`). */
+export function enumerar(textos: string[], y: string) {
   return textos.length > 1
-    ? `${textos.slice(0, -1).join(', ')} y ${textos[textos.length - 1]}`
+    ? `${textos.slice(0, -1).join(', ')} ${y} ${textos[textos.length - 1]}`
     : (textos[0] ?? '');
 }
-
-/** «1 producto», «3 productos». */
-export const plural = (n: number, singular: string, varios = `${singular}s`) =>
-  `${n} ${n === 1 ? singular : varios}`;

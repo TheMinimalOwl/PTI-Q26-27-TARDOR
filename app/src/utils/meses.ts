@@ -1,20 +1,8 @@
-const meses = [
-  'ene',
-  'feb',
-  'mar',
-  'abr',
-  'may',
-  'jun',
-  'jul',
-  'ago',
-  'sep',
-  'oct',
-  'nov',
-  'dic',
-];
-
-/** «2026-10-20» → «20 oct 2026» (o «oct 2026» sin día). */
-export function fechaCorta(iso: string, conDia = true) {
+/**
+ * «2026-10-20» → «20 oct 2026» (o «oct 2026» sin día). `meses` son las abreviaturas del idioma
+ * de la interfaz (`t.meses`).
+ */
+export function fechaCorta(iso: string, meses: readonly string[], conDia = true) {
   const [anio, mes, dia] = iso.split('-').map(Number);
   const texto = `${meses[mes - 1]} ${anio}`;
   return conDia ? `${dia} ${texto}` : texto;

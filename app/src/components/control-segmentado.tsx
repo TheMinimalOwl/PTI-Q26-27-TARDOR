@@ -9,6 +9,8 @@ type Props<T extends string> = {
   opciones: readonly T[];
   seleccionada: T;
   onCambiar: (opcion: T) => void;
+  /** Texto de cada opción (traducido); sin él se muestra la opción tal cual. */
+  etiquetas?: Partial<Record<T, string>>;
 };
 
 /** Cambia entre vistas de la misma pantalla. En Android, botones segmentados de M3. */
@@ -16,6 +18,7 @@ export function ControlSegmentado<T extends string>({
   opciones,
   seleccionada,
   onCambiar,
+  etiquetas,
 }: Props<T>) {
   const theme = useTheme();
   const android = Platform.OS === 'android';
@@ -53,7 +56,7 @@ export function ControlSegmentado<T extends string>({
               activa && { backgroundColor: theme.tint },
             ]}>
             <ThemedText type="pieMedio" themeColor={activa ? 'onTint' : 'textSecondary'}>
-              {opcion}
+              {etiquetas?.[opcion] ?? opcion}
             </ThemedText>
           </Pressable>
         );

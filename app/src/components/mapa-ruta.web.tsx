@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import type { Parada } from '@/data/ruta';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 type Props = { paradas: Parada[]; alto: number };
 
@@ -11,6 +12,7 @@ type Props = { paradas: Parada[]; alto: number };
  */
 export function MapaRuta({ paradas, alto }: Props) {
   const theme = useTheme();
+  const t = useT();
   const puntos = paradas.flatMap((p) => (p.coordenadas ? [p.coordenadas] : []));
   if (puntos.length === 0) {
     return <View style={{ height: alto, backgroundColor: theme.backgroundElement }} />;
@@ -31,7 +33,7 @@ export function MapaRuta({ paradas, alto }: Props) {
   return (
     <View style={{ height: alto, backgroundColor: theme.backgroundElement }}>
       <iframe
-        title="Plano de la ruta"
+        title={t.ruta.plano}
         src={src}
         style={{ border: 0, width: '100%', height: '100%' }}
         loading="lazy"

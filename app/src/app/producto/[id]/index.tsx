@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { pistaError } from '@/api/http';
+import { textoError } from '@/api/http';
 import { serieDesdeHistorial } from '@/api/producto';
 import { Boton } from '@/components/boton';
 import { BotonCompartir } from '@/components/boton-compartir';
@@ -20,6 +20,7 @@ import { errorPrecios } from '@/data/datos-ejemplo';
 import { anadirALista } from '@/data/estado-lista';
 import { useFicha } from '@/data/ficha';
 import { useEscritorio } from '@/hooks/use-web';
+import { useT } from '@/i18n';
 import { formatoPrecio } from '@/utils/formato';
 
 /**
@@ -32,24 +33,25 @@ export default function DetalleProducto() {
   // C3: ejemplo de cadena caída, para probar el diseño con `?error=condis`; «Reintentar» la recupera.
   const [caida, setCaida] = useState(error === errorPrecios.cadena ? error : null);
   const escritorio = useEscritorio();
+  const t = useT();
 
   if (ficha.estado !== 'ok' || ficha.datos === null) {
     return (
       <PantallaDetalle>
         <Stack.Screen options={{ title: '' }} />
         {ficha.estado === 'cargando' ? (
-          <ThemedText type="pie">Cargando precios…</ThemedText>
+          <ThemedText type="pie">{t.ficha.cargando}</ThemedText>
         ) : ficha.estado === 'error' ? (
           <EstadoVacio
-            titulo="No hemos podido cargar este producto"
-            texto={`${ficha.mensaje}. ${pistaError}`}
-            accion={{ etiqueta: 'Reintentar', onPress: ficha.reintentar }}
+            titulo={t.ficha.errorTitulo}
+            texto={`${textoError(t, ficha.mensaje)}. ${t.errores.pista}`}
+            accion={{ etiqueta: t.comun.reintentar, onPress: ficha.reintentar }}
           />
         ) : (
           <EstadoVacio
-            titulo="Aún no tenemos este producto"
-            texto="Lo estamos añadiendo. Mientras, puedes buscar otro parecido."
-            accion={{ etiqueta: 'Buscar', onPress: () => router.replace('/screens/buscar') }}
+            titulo={t.ficha.noExiste.titulo}
+            texto={t.ficha.noExiste.texto}
+            accion={{ etiqueta: t.pestanas.buscar, onPress: () => router.replace('/screens/buscar') }}
           />
         )}
       </PantallaDetalle>
@@ -62,7 +64,8 @@ export default function DetalleProducto() {
 
 function ProductoMovil(props: PropsFicha) {
   const { ficha, caida } = props;
-  const serie = serieDesdeHistorial(ficha.puntos);
+  const t = useT();
+  const serie = serieDesdeHistorial(ficha.puntos, t);
 
   return (
     <PantallaDetalle
@@ -70,11 +73,11 @@ function ProductoMovil(props: PropsFicha) {
         <View style={styles.acciones}>
           <Boton
             tipo="secundario"
-            etiqueta="Avisarme si baja"
+            etiqueta={t.ficha.avisarme}
             onPress={() => router.push('/avisos')}
           />
           <Boton
-            etiqueta="Añadir a la lista"
+            etiqueta={t.ficha.anadir}
             onPress={() => {
               anadirALista(ficha.paraLista);
               router.navigate('/screens/lista');
@@ -98,7 +101,7 @@ function ProductoMovil(props: PropsFicha) {
       <MejorPrecio {...props} />
 
       <View>
-        <CabeceraSeccion titulo="Precio por cadena" />
+        <CabeceraSeccion titulo={t.ficha.precioPorCadena} />
         {ficha.filas.map((fila) => {
           const mejor = fila.cadena === ficha.mejor?.cadena && !caida;
           const sinRespuesta = fila.cadena === caida;
@@ -110,10 +113,10 @@ function ProductoMovil(props: PropsFicha) {
               mejor={mejor}
               detalle={
                 sinRespuesta
-                  ? 'Precio no disponible ahora'
+                  ? t.ficha.noDisponible
                   : disponible
                     ? fila.detalle
-                    : 'Sin este producto'
+                    : t.ficha.sinProducto
               }
               valor={disponible ? formatoPrecio(fila.precio!) : undefined}
               nota={disponible ? (mejor ? ficha.mejor?.nota : fila.precioUnidad) : undefined}
@@ -131,15 +134,15 @@ function ProductoMovil(props: PropsFicha) {
       {serie && (
         <View>
           <CabeceraSeccion
-            titulo="Evolución del precio"
-            enlace="Ver histórico"
+            titulo={t.evolucion.titulo}
+            enlace={t.ficha.verHistorico}
             onPressEnlace={() =>
               router.push({ pathname: '/producto/[id]/evolucion', params: { id: ficha.id } })
             }
           />
           {serie.estable ? (
             <ThemedText type="cuerpo15">
-              {`Precio estable: ${formatoPrecio(serie.maximo.precio)} desde el ${serie.desde}.`}
+              {t.ficha.estable(formatoPrecio(serie.maximo.precio), serie.desde)}
             </ThemedText>
           ) : (
             <GraficaPrecio

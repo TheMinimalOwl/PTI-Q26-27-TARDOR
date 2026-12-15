@@ -3,20 +3,37 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { cuentaApi } from '@/api/cuenta';
-import { ErrorApi } from '@/api/http';
+import { ErrorApi, textoError } from '@/api/http';
 import { Boton } from '@/components/boton';
 import { CampoTexto } from '@/components/campo-texto';
 import { PantallaDetalle } from '@/components/pantalla-detalle';
 import { ThemedText } from '@/components/themed-text';
 import { iniciarSesion } from '@/data/estado-sesion';
+import { type Textos, useT } from '@/i18n';
 
 const CORREO_VALIDO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Error de /auth/* → frase en el idioma de la interfaz (la API los da solo en castellano). */
+function mensajeError(t: Textos, e: unknown) {
+  if (!(e instanceof ErrorApi)) return t.crearCuenta.errores.generico;
+  switch (e.estado) {
+    case 401:
+      return t.crearCuenta.errores.credenciales;
+    case 409:
+      return t.crearCuenta.errores.yaExiste;
+    case 429:
+      return t.crearCuenta.errores.intentos;
+    default:
+      return textoError(t, e.message);
+  }
+}
 
 /**
  * A2 · Crear cuenta, y con `?modo=entrar`, Iniciar sesión (mismo formulario).
  * Llama a /auth/register o /auth/login y guarda el token que devuelve la API.
  */
 export default function CrearCuenta() {
+  const t = useT();
   const { modo } = useLocalSearchParams<{ modo?: string }>();
   const entrar = modo === 'entrar';
   const [correo, setCorreo] = useState('');
@@ -37,7 +54,7 @@ export default function CrearCuenta() {
       iniciarSesion(token);
       router.replace('/screens/inicio');
     } catch (e) {
-      setError(e instanceof ErrorApi ? e.message : 'No se pudo completar. Inténtalo de nuevo.');
+      setError(mensajeError(t, e));
     } finally {
       setEnviando(false);
     }
@@ -45,15 +62,13 @@ export default function CrearCuenta() {
 
   return (
     <PantallaDetalle llenar>
-      <ThemedText type="titulo">{entrar ? 'Iniciar sesión' : 'Crear cuenta'}</ThemedText>
+      <ThemedText type="titulo">{entrar ? t.crearCuenta.entrarTitulo : t.cuenta.crear}</ThemedText>
       <ThemedText type="cuerpo15" themeColor="textSecondary">
-        {entrar
-          ? 'Recupera tu lista en cualquier dispositivo.'
-          : 'Guarda tu lista y recibe avisos cuando baje un producto.'}
+        {entrar ? t.crearCuenta.entrarTexto : t.crearCuenta.texto}
       </ThemedText>
 
       <CampoTexto
-        etiqueta="Correo electrónico"
+        etiqueta={t.crearCuenta.correo}
         value={correo}
         onChangeText={setCorreo}
         keyboardType="email-address"
@@ -61,11 +76,11 @@ export default function CrearCuenta() {
         autoComplete="email"
       />
       <CampoTexto
-        etiqueta="Contraseña"
+        etiqueta={t.crearCuenta.contrasena}
         contrasena
         value={contrasena}
         onChangeText={setContrasena}
-        placeholder="Mínimo 8 caracteres"
+        placeholder={t.crearCuenta.minimo}
         autoComplete={entrar ? 'current-password' : 'new-password'}
         onSubmitEditing={() => completo && !enviando && enviar()}
       />
@@ -77,13 +92,13 @@ export default function CrearCuenta() {
       )}
 
       <Boton
-        etiqueta={enviando ? 'Un momento…' : entrar ? 'Entrar' : 'Crear cuenta'}
+        etiqueta={enviando ? t.crearCuenta.enviando : entrar ? t.crearCuenta.entrar : t.cuenta.crear}
         deshabilitado={!completo || enviando}
         onPress={enviar}
       />
       <Boton
         tipo="texto"
-        etiqueta={entrar ? 'No tengo cuenta: crear una' : 'Ya tengo cuenta'}
+        etiqueta={entrar ? t.crearCuenta.noTengo : t.bienvenida.yaTengo}
         onPress={() => {
           setError(null);
           router.setParams({ modo: entrar ? '' : 'entrar' });
@@ -94,15 +109,15 @@ export default function CrearCuenta() {
 
       {!entrar && (
         <ThemedText type="pie" style={styles.legal}>
-          Al crear la cuenta aceptas las{' '}
+          {t.crearCuenta.legal[0]}
           <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-            condiciones de uso
-          </ThemedText>{' '}
-          y la{' '}
-          <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
-            política de privacidad
+            {t.crearCuenta.legal[1]}
           </ThemedText>
-          .
+          {t.crearCuenta.legal[2]}
+          <ThemedText type="pie" themeColor="link" style={styles.subrayado}>
+            {t.crearCuenta.legal[3]}
+          </ThemedText>
+          {t.crearCuenta.legal[4]}
         </ThemedText>
       )}
     </PantallaDetalle>

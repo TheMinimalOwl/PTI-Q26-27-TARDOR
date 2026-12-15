@@ -11,6 +11,7 @@ import { useLista } from '@/data/estado-lista';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { useEscritorio } from '@/hooks/use-web';
+import { useT } from '@/i18n';
 
 type Seccion = { etiqueta: string; href: Href; ruta: string };
 
@@ -22,18 +23,19 @@ export function MenuWeb() {
   const oscuro = useColorScheme() === 'dark';
   const productos = useLista().length;
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const t = useT();
 
   const secciones: Seccion[] = [
-    { etiqueta: 'Inicio', href: '/screens/inicio', ruta: '/screens/inicio' },
-    { etiqueta: 'Buscar', href: '/screens/buscar', ruta: '/screens/buscar' },
+    { etiqueta: t.pestanas.inicio, href: '/screens/inicio', ruta: '/screens/inicio' },
+    { etiqueta: t.pestanas.buscar, href: '/screens/buscar', ruta: '/screens/buscar' },
     {
-      etiqueta: productos ? `Mi lista · ${productos}` : 'Mi lista',
+      etiqueta: productos ? `${t.menu.miLista} · ${productos}` : t.menu.miLista,
       href: '/screens/lista',
       ruta: '/screens/lista',
     },
-    { etiqueta: 'Preguntar', href: '/preguntar', ruta: '/preguntar' },
+    { etiqueta: t.preguntar.titulo, href: '/preguntar', ruta: '/preguntar' },
   ];
-  const cuenta: Seccion = { etiqueta: 'Cuenta', href: '/screens/cuenta', ruta: '/screens/cuenta' };
+  const cuenta: Seccion = { etiqueta: t.pestanas.cuenta, href: '/screens/cuenta', ruta: '/screens/cuenta' };
 
   // La ficha de producto cuelga de Buscar; Comparar y Ruta, de la lista.
   const activa = (s: Seccion) =>
@@ -44,7 +46,7 @@ export function MenuWeb() {
   const tema = (
     <BotonIcono
       icono={oscuro ? 'sol' : 'luna'}
-      etiqueta={oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+      etiqueta={oscuro ? t.menu.modoClaro : t.menu.modoOscuro}
       onPress={() => setTema(oscuro ? 'light' : 'dark')}
     />
   );
@@ -63,7 +65,7 @@ export function MenuWeb() {
       <View style={[styles.contenido, { gap: escritorio ? Spacing.five : Spacing.one }]}>
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel="SuperAhorro, inicio"
+          accessibilityLabel={t.menu.logo}
           onPress={() => router.push('/screens/inicio')}>
           <ThemedText type="titulo">SuperAhorro</ThemedText>
         </Pressable>
@@ -89,21 +91,21 @@ export function MenuWeb() {
               </View>
             )}
             {tema}
-            <BotonIcono icono="cuenta" etiqueta="Cuenta" onPress={() => router.push(cuenta.href)} />
+            <BotonIcono icono="cuenta" etiqueta={t.pestanas.cuenta} onPress={() => router.push(cuenta.href)} />
           </>
         ) : (
           <>
             <View style={styles.espacio} />
-            <BotonIcono icono="buscar" etiqueta="Buscar" onPress={() => abrirBuscar()} />
+            <BotonIcono icono="buscar" etiqueta={t.pestanas.buscar} onPress={() => abrirBuscar()} />
             <BotonIcono
               icono="lista"
-              etiqueta="Mi lista"
+              etiqueta={t.menu.miLista}
               onPress={() => router.push('/screens/lista')}
             />
             {tema}
             <BotonIcono
               icono={menuAbierto ? 'cerrar' : 'menu'}
-              etiqueta="Menú"
+              etiqueta={t.menu.menu}
               onPress={() => setMenuAbierto((a) => !a)}
             />
           </>

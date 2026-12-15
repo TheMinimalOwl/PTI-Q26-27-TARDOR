@@ -9,9 +9,10 @@ import { ResumenLista } from '@/components/resumen-lista';
 import { ThemedText } from '@/components/themed-text';
 import { InicioWeb } from '@/components/web/inicio-web';
 import { Spacing } from '@/constants/theme';
-import { inicio } from '@/data/datos-ejemplo';
+import { useZona } from '@/data/estado-zona';
 import { useTheme } from '@/hooks/use-theme';
 import { useEscritorio } from '@/hooks/use-web';
+import { useT } from '@/i18n';
 
 const abrirBusqueda = () => router.push('/screens/buscar');
 
@@ -22,15 +23,17 @@ export default function Inicio() {
 
 function InicioMovil() {
   const theme = useTheme();
+  const t = useT();
+  const { zona } = useZona();
   const [umbralBuscador, setUmbralBuscador] = useState(0);
 
   return (
     <ContenedorPestana
-      titulo={inicio.titulo}
-      subtitulo={inicio.actualizado}
+      titulo={t.inicio.titulo(zona?.nombre)}
+      subtitulo={t.inicio.actualizado}
       accion={{
         icono: 'campana',
-        etiqueta: 'Avisos de bajada',
+        etiqueta: t.avisos.titulo,
         onPress: () => router.push('/avisos'),
       }}
       fijo={<CampoBusqueda onPress={abrirBusqueda} />}
@@ -47,7 +50,7 @@ function InicioMovil() {
         style={[styles.preguntar, { borderBottomColor: theme.hairline }]}>
         <Icono nombre="preguntar" size={20} themeColor="textSecondary" />
         <ThemedText type="pie" style={styles.espacio}>
-          {`Preguntar: «${inicio.preguntaSugerida}»`}
+          {`${t.preguntar.titulo}: «${t.inicio.preguntaSugerida}»`}
         </ThemedText>
         <Icono nombre="siguiente" size={20} themeColor="textSecondary" />
       </Pressable>

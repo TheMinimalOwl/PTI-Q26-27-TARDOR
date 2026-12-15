@@ -6,14 +6,17 @@ import { reemplazarLista } from '@/data/estado-lista';
 export type Sesion = { token: string; email: string; caduca: number };
 
 /**
- * En la web se recuerda entre visitas (localStorage); en el móvil, mientras la app está abierta
- * (como el resto del estado, ver almacen.ts). Una sesión caducada se descarta al cargar.
+ * Se recuerda entre visitas: en la web en localStorage, en el móvil en AsyncStorage (ver
+ * almacen.ts). Una sesión caducada se descarta al cargar.
  */
 const sesion = crearAlmacen<Sesion | null>(null, 'sa.sesion');
-const guardada = sesion.get();
-if (guardada && (typeof guardada.token !== 'string' || !(guardada.caduca > Date.now()))) {
-  sesion.set(null);
-}
+// Tras leer lo guardado (en el móvil llega más tarde, de AsyncStorage).
+sesion.cargado.then(() => {
+  const guardada = sesion.get();
+  if (guardada && (typeof guardada.token !== 'string' || !(guardada.caduca > Date.now()))) {
+    sesion.set(null);
+  }
+});
 
 export const useSesion = sesion.use;
 export const sesionActual = sesion.get;

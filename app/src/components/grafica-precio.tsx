@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { formatoPrecio } from '@/utils/formato';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 type Props = {
   valores: number[];
@@ -24,6 +25,7 @@ const GROSOR = 2;
 /** Una línea, sin relleno, con el máximo anotado. Dibujada con Views para no añadir librerías. */
 export function GraficaPrecio({ valores, guias, eje, maximo, alto }: Props) {
   const theme = useTheme();
+  const t = useT();
   const [ancho, setAncho] = useState(0);
   const anchoLinea = Math.max(ancho - ANCHO_ETIQUETAS, 0);
 
@@ -44,7 +46,11 @@ export function GraficaPrecio({ valores, guias, eje, maximo, alto }: Props) {
   return (
     <View
       accessible
-      accessibilityLabel={`Gráfica de precio. Máximo ${formatoPrecio(maximo.precio)} en ${maximo.mes}. Hoy ${formatoPrecio(valores[valores.length - 1])}.`}
+      accessibilityLabel={t.evolucion.grafica(
+        formatoPrecio(maximo.precio),
+        maximo.mes,
+        formatoPrecio(valores[valores.length - 1]),
+      )}
       onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
       style={{ height: alto }}>
       {ancho > 0 && (

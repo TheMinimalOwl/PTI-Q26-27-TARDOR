@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { aProductoCatalogo } from '@/api/adaptadores';
 import { api, type ApiProductoResumen } from '@/api/cliente';
 import { usePeticion, type EstadoPeticion } from '@/api/use-peticion';
-import { filtros, type ProductoCatalogo } from '@/data/datos-ejemplo';
+import { type Orden, type ProductoCatalogo } from '@/data/datos-ejemplo';
 import { useFiltros } from '@/data/estado-filtros';
-import { esCadenaConocida, plural } from '@/utils/formato';
+import type { Textos } from '@/i18n/es';
+import { esCadenaConocida } from '@/utils/formato';
 
 export const MINIMO_LETRAS = 2;
 /** Productos por página de la API («Cargar más» pide los siguientes). */
@@ -61,12 +62,11 @@ async function buscarEnApi(q: string, signal: AbortSignal): Promise<ResultadoBus
   return { productos, total: productos.length, parecidos: true, recibidos: parecidos.items.length };
 }
 
-function ordenar(productos: ProductoCatalogo[], orden: string) {
-  const [, porPrecio, porBajada] = filtros.ordenes;
+function ordenar(productos: ProductoCatalogo[], orden: Orden) {
   const copia = [...productos];
   // «Precio por litro o kilo» es el orden de la API (primero la unidad principal y por relevancia).
-  if (orden === porPrecio) copia.sort((a, b) => a.precio - b.precio);
-  if (orden === porBajada) copia.sort((a, b) => (b.bajada ?? 0) - (a.bajada ?? 0));
+  if (orden === 'precio') copia.sort((a, b) => a.precio - b.precio);
+  if (orden === 'bajada') copia.sort((a, b) => (b.bajada ?? 0) - (a.bajada ?? 0));
   return copia;
 }
 
@@ -147,9 +147,7 @@ export function preciosPorCadenaDe(p: ProductoCatalogo): Record<string, number> 
 }
 
 /** «23 productos», «50 de 120 productos» o «Sin coincidencias exactas: 8 productos parecidos». */
-export function textoRecuento(visibles: number, total: number, parecidos: boolean) {
-  if (parecidos) {
-    return `Sin coincidencias exactas: ${plural(visibles, 'producto parecido', 'productos parecidos')}`;
-  }
-  return total > visibles ? `${visibles} de ${plural(total, 'producto')}` : plural(visibles, 'producto');
+export function textoRecuento(t: Textos, visibles: number, total: number, parecidos: boolean) {
+  if (parecidos) return t.buscar.recuentoParecidos(visibles);
+  return total > visibles ? t.buscar.recuentoDe(visibles, total) : t.buscar.recuento(visibles);
 }

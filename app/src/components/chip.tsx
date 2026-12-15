@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticaPulsar } from '@/utils/haptica';
+import { useT } from '@/i18n';
 
 type Props = {
   etiqueta: string;
@@ -15,11 +16,12 @@ type Props = {
 
 export function Chip({ etiqueta, activo, onPress }: Props) {
   const theme = useTheme();
+  const t = useT();
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={activo ? `Quitar filtro ${etiqueta}` : etiqueta}
+      accessibilityLabel={activo ? t.buscar.quitarFiltro(etiqueta) : etiqueta}
       hitSlop={{ top: 6, bottom: 6 }}
       onPress={() => {
         hapticaPulsar();

@@ -5,18 +5,20 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hapticaPulsar } from '@/utils/haptica';
+import { useT } from '@/i18n';
 
 type Props = { cantidad: number; onCambiar: (cantidad: number) => void };
 
 /** Con 1 unidad, quitar pasa a papelera y borra el producto (cantidad 0). */
 export function SelectorCantidad({ cantidad, onCambiar }: Props) {
   const theme = useTheme();
+  const t = useT();
 
   return (
     <View style={[styles.pildora, { backgroundColor: theme.backgroundElement }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={cantidad === 1 ? 'Quitar de la lista' : 'Una unidad menos'}
+        accessibilityLabel={cantidad === 1 ? t.lista.quitar : t.lista.menos}
         hitSlop={{ top: 6, bottom: 6 }}
         onPress={() => {
           hapticaPulsar();
@@ -30,7 +32,7 @@ export function SelectorCantidad({ cantidad, onCambiar }: Props) {
       </ThemedText>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Una unidad más"
+        accessibilityLabel={t.lista.mas}
         hitSlop={{ top: 6, bottom: 6 }}
         onPress={() => {
           hapticaPulsar();

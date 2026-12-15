@@ -14,20 +14,22 @@ import { Spacing } from '@/constants/theme';
 import { anadirALista } from '@/data/estado-lista';
 import { filasPorPrecio } from '@/data/ficha';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 import { formatoPrecio } from '@/utils/formato';
 
 /** W3 · Detalle de producto a 1440: tabla por cadena y evolución de 2 años. */
 export function ProductoWeb(props: PropsFicha) {
   const { ficha, caida } = props;
   const theme = useTheme();
-  const serie = serieDesdeHistorial(ficha.puntos);
+  const t = useT();
+  const serie = serieDesdeHistorial(ficha.puntos, t);
   // De más barato a más caro; las ofertas son un chip y no cambian el orden.
   const filas = filasPorPrecio(ficha.filas);
 
   return (
     <PaginaWeb>
       <View style={styles.migas}>
-        <Miga texto="Inicio" onPress={() => router.push('/screens/inicio')} />
+        <Miga texto={t.pestanas.inicio} onPress={() => router.push('/screens/inicio')} />
         {ficha.categoria && (
           <>
             <ThemedText type="pie">/</ThemedText>
@@ -57,7 +59,7 @@ export function ProductoWeb(props: PropsFicha) {
           <MejorPrecio {...props} />
           <View style={styles.acciones}>
             <Boton
-              etiqueta="Añadir a la lista"
+              etiqueta={t.ficha.anadir}
               onPress={() => {
                 anadirALista(ficha.paraLista);
                 router.push('/screens/lista');
@@ -65,7 +67,7 @@ export function ProductoWeb(props: PropsFicha) {
             />
             <Boton
               tipo="secundario"
-              etiqueta="Avisarme si baja"
+              etiqueta={t.ficha.avisarme}
               onPress={() => router.push('/avisos')}
             />
           </View>
@@ -74,20 +76,20 @@ export function ProductoWeb(props: PropsFicha) {
 
       <View>
         <ThemedText type="titulo" style={styles.titulo}>
-          Precio por cadena
+          {t.ficha.precioPorCadena}
         </ThemedText>
         <FilaTabla cabecera>
           <Celda cabecera ancho={260}>
-            <TituloColumna>Cadena</TituloColumna>
+            <TituloColumna>{t.tabla.cadena}</TituloColumna>
           </Celda>
           <Celda cabecera ancho={80} derecha>
-            <TituloColumna>Precio</TituloColumna>
+            <TituloColumna>{t.tabla.precio}</TituloColumna>
           </Celda>
           <Celda cabecera ancho={160} derecha>
-            <TituloColumna>Por unidad</TituloColumna>
+            <TituloColumna>{t.tabla.porUnidad}</TituloColumna>
           </Celda>
           <Celda cabecera ancho={420}>
-            <TituloColumna>Oferta</TituloColumna>
+            <TituloColumna>{t.tabla.oferta}</TituloColumna>
           </Celda>
           <Celda cabecera>
             <TituloColumna>{ficha.columnaDetalle}</TituloColumna>
@@ -138,10 +140,10 @@ export function ProductoWeb(props: PropsFicha) {
               <Celda>
                 <ThemedText type="pie" themeColor={mejor ? 'onTint' : 'textSecondary'}>
                   {sinRespuesta
-                    ? 'Precio no disponible ahora'
+                    ? t.ficha.noDisponible
                     : disponible
                       ? fila.detalle
-                      : 'Sin este producto'}
+                      : t.ficha.sinProducto}
                 </ThemedText>
               </Celda>
             </FilaTabla>
@@ -157,9 +159,9 @@ export function ProductoWeb(props: PropsFicha) {
       {serie && (
         <View>
           <View style={styles.seccion}>
-            <ThemedText type="titulo">Evolución del precio</ThemedText>
+            <ThemedText type="titulo">{t.evolucion.titulo}</ThemedText>
             <Miga
-              texto="Ver histórico"
+              texto={t.ficha.verHistorico}
               onPress={() =>
                 router.push({ pathname: '/producto/[id]/evolucion', params: { id: ficha.id } })
               }
@@ -168,7 +170,7 @@ export function ProductoWeb(props: PropsFicha) {
           <ThemedText type="pie">{ficha.subtituloEvolucion}</ThemedText>
           {serie.estable ? (
             <ThemedText type="cuerpo15" style={styles.estable}>
-              {`Precio estable: ${formatoPrecio(serie.maximo.precio)} desde el ${serie.desde}.`}
+              {t.ficha.estable(formatoPrecio(serie.maximo.precio), serie.desde)}
             </ThemedText>
           ) : (
             <GraficaPrecio

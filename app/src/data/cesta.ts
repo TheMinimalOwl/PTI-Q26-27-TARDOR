@@ -4,7 +4,8 @@ import { usePeticion, type EstadoPeticion } from '@/api/use-peticion';
 import { Cadenas } from '@/constants/theme';
 import { type ProductoLista } from '@/data/datos-ejemplo';
 import { cantidadDe, consultaDe, useLista } from '@/data/estado-lista';
-import { formatoPrecio, nombreCadena, plural } from '@/utils/formato';
+import type { Textos } from '@/i18n/es';
+import { formatoPrecio, nombreCadena } from '@/utils/formato';
 
 /** Lista vacía: ninguna cadena tiene nada y no hay nada que repartir. */
 function resumenVacio(): ResumenCesta {
@@ -67,13 +68,13 @@ export function useCesta(): EstadoPeticion<ResumenCesta> & { lista: ProductoList
 }
 
 /** «falta 1», «faltan 3». */
-export const textoFalta = (n: number) => (n === 1 ? 'falta 1' : `faltan ${n}`);
+export const textoFalta = (t: Textos, n: number) => t.comparar.falta(n);
 
 /** «Repartida en 4 tiendas: 18,90 €, 0,48 € menos que en Bonarea». */
-export function textoRepartida({ repartida, completas }: ResumenCesta) {
-  const base = `Repartida en ${plural(repartida.tiendas.length, 'tienda')}: ${formatoPrecio(repartida.total)}`;
+export function textoRepartida(t: Textos, { repartida, completas }: ResumenCesta) {
+  const base = t.comparar.repartidaEn(repartida.tiendas.length, formatoPrecio(repartida.total));
   const mejor = completas[0];
   return repartida.ahorro && repartida.ahorro > 0 && mejor
-    ? `${base}, ${formatoPrecio(repartida.ahorro)} menos que en ${nombreCadena(mejor.cadena)}`
+    ? t.comparar.repartidaAhorro(base, formatoPrecio(repartida.ahorro), nombreCadena(mejor.cadena))
     : base;
 }

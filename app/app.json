@@ -32,6 +32,13 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SuperAhorro usa tu ubicación para encontrar las tiendas más cercanas. No sale del móvil."
+        }
       ]
     ],
     "experiments": {
